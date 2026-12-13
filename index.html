@@ -2192,39 +2192,13 @@
             </summary>
             <div class="text-composer-body">
               <label class="text-field">
-                <span>主标题</span>
+                <span>文字内容</span>
                 <input
                   class="text-input"
                   id="textMain"
                   type="text"
-                  maxlength="40"
+                  maxlength="80"
                   placeholder="例：only 温柔酥"
-                  autocomplete="off"
-                  spellcheck="false"
-                  disabled
-                >
-              </label>
-              <label class="text-field">
-                <span>副标题</span>
-                <input
-                  class="text-input"
-                  id="textSubtitle"
-                  type="text"
-                  maxlength="70"
-                  placeholder="例：I want to be your only love"
-                  autocomplete="off"
-                  spellcheck="false"
-                  disabled
-                >
-              </label>
-              <label class="text-field">
-                <span>编号 / 小字</span>
-                <input
-                  class="text-input"
-                  id="textFootnote"
-                  type="text"
-                  maxlength="70"
-                  placeholder="例：58677-27 · 想成为你的 only love"
                   autocomplete="off"
                   spellcheck="false"
                   disabled
@@ -2448,8 +2422,6 @@
         textComposerTitle: byId('textComposerTitle'),
         textComposerDesc: byId('textComposerDesc'),
         textMain: byId('textMain'),
-        textSubtitle: byId('textSubtitle'),
-        textFootnote: byId('textFootnote'),
         textFont: byId('textFont'),
         textColor: byId('textColor'),
         textColorValue: byId('textColorValue'),
@@ -2480,9 +2452,7 @@
         avatar: null,
         watermark: null,
         text: {
-          title: '',
-          subtitle: '',
-          footnote: '',
+          value: '',
           size: TEXT_SIZE_DEFAULT,
           font: 'sans',
           color: '#ffffff',
@@ -2577,11 +2547,7 @@
       }
 
       function hasTextContent() {
-        return Boolean(
-          state.text.title.trim() ||
-          state.text.subtitle.trim() ||
-          state.text.footnote.trim()
-        );
+        return Boolean(state.text.value.trim());
       }
 
       function getTextLayout() {
@@ -2591,71 +2557,24 @@
         if (!group) return null;
 
         const fontStack = TEXT_FONTS[state.text.font] || TEXT_FONTS.sans;
+        const value = state.text.value.trim();
         const mainFontPx = (state.text.size / 100) * group.width * TEXT_REF;
-        const rawLines = [];
-        const title = state.text.title.trim();
-        const subtitle = state.text.subtitle.trim();
-        const footnote = state.text.footnote.trim();
-
-        if (title) {
-          rawLines.push({
-            kind: 'title',
-            text: title,
-            fontPx: mainFontPx,
-            weight: 700,
-            alpha: 1,
-            lineHeight: 1.16
-          });
-        }
-        if (subtitle) {
-          rawLines.push({
-            kind: 'subtitle',
-            text: subtitle,
-            fontPx: mainFontPx * 0.42,
-            weight: 500,
-            alpha: 0.93,
-            lineHeight: 1.28
-          });
-        }
-        if (footnote) {
-          rawLines.push({
-            kind: 'footnote',
-            text: footnote,
-            fontPx: mainFontPx * 0.32,
-            weight: 400,
-            alpha: 0.82,
-            lineHeight: 1.3
-          });
-        }
-
-        let cursor = 0;
-        let previous = null;
-        const lines = rawLines.map((line) => {
-          const gapBefore = previous
-            ? previous.fontPx * (line.kind === 'subtitle' ? 0.1 : 0.13)
-            : 0;
-          const lineHeightPx = line.fontPx * line.lineHeight;
-          const top = cursor + gapBefore;
-          textMeasureContext.font = `${line.weight} ${line.fontPx}px ${fontStack}`;
-          const width = textMeasureContext.measureText(line.text).width;
-          const measured = {
-            ...line,
-            width,
-            gapBefore,
-            lineHeightPx,
-            top,
-            centerY: top + lineHeightPx / 2
-          };
-          cursor = top + lineHeightPx;
-          previous = measured;
-          return measured;
-        });
-
-        const width = Math.max(
-          1,
-          ...lines.map((line) => line.width)
-        );
-        const height = Math.max(1, cursor);
+        const lineHeightPx = mainFontPx * 1.16;
+        textMeasureContext.font = `700 ${mainFontPx}px ${fontStack}`;
+        const measuredWidth = textMeasureContext.measureText(value).width;
+        const width = Math.max(1, measuredWidth);
+        const height = Math.max(1, lineHeightPx);
+        const lines = [{
+          kind: 'line',
+          text: value,
+          fontPx: mainFontPx,
+          weight: 700,
+          alpha: 1,
+          width,
+          lineHeightPx,
+          top: 0,
+          centerY: height / 2
+        }];
         const localX = clamp(state.text.localX, 0, 1);
         const localY = clamp(state.text.localY, 0, 1);
 
@@ -3103,7 +3022,7 @@
           els.watermarkActionText.textContent = '上传';
         }
 
-        [els.textMain, els.textSubtitle, els.textFootnote, els.textFont, els.textColor, els.textShadow]
+        [els.textMain, els.textFont, els.textColor, els.textShadow]
           .forEach((control) => {
             control.disabled = !hasWatermark;
           });
@@ -3120,7 +3039,7 @@
           ? '先上传水印图片'
           : hasText
             ? '文字已添加，会随水印一起移动'
-            : '主标题 / 副标题 / 编号小字';
+            : '一行文字 · 可独立调整样式';
         els.textSize.disabled = !hasText;
         els.clearTextButton.disabled = !hasText;
 
@@ -4046,9 +3965,7 @@
 
       function handleTextInputChange() {
         const wasEmpty = !hasTextContent();
-        state.text.title = els.textMain.value;
-        state.text.subtitle = els.textSubtitle.value;
-        state.text.footnote = els.textFootnote.value;
+        state.text.value = els.textMain.value;
         const isEmpty = !hasTextContent();
         if (!isEmpty) clampTextLocalPosition();
 
@@ -4066,11 +3983,7 @@
 
       function clearTextContent() {
         els.textMain.value = '';
-        els.textSubtitle.value = '';
-        els.textFootnote.value = '';
-        state.text.title = '';
-        state.text.subtitle = '';
-        state.text.footnote = '';
+        state.text.value = '';
         setActive('watermark');
         refreshUI();
         schedulePreview();
@@ -4120,11 +4033,9 @@
         setWatermarkSize(Number(els.wmSize.value));
       });
 
-      [els.textMain, els.textSubtitle, els.textFootnote].forEach((input) => {
-        input.addEventListener('input', handleTextInputChange);
-        input.addEventListener('focus', () => {
-          if (hasTextContent()) setActive('text');
-        });
+      els.textMain.addEventListener('input', handleTextInputChange);
+      els.textMain.addEventListener('focus', () => {
+        if (hasTextContent()) setActive('text');
       });
 
       els.textSummary.addEventListener('click', (event) => {
