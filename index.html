@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#f2eee7">
-  <meta name="description" content="上传头像和水印，自由拖动、缩放，在浏览器本地合成并导出无损 1:1 PNG 头像。不限图片尺寸，图片不会上传服务器。">
+  <meta name="description" content="上传头像和水印，可给水印添加可编辑文字，自由拖动、缩放，在浏览器本地合成并导出 1:1 PNG 或 GIF 动图头像。支持任意图片尺寸，图片不会上传服务器。">
   <title>方印 · 头像水印合成</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d94b2b'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='36' font-family='serif' fill='white'%3E%E5%8D%B0%3C/text%3E%3C/svg%3E">
   <style>
@@ -219,6 +219,13 @@
       align-items: start;
     }
 
+    @media (min-width: 961px) and (min-height: 820px) {
+      .preview-panel {
+        position: sticky;
+        top: 20px;
+      }
+    }
+
     .preview-panel {
       min-width: 0;
     }
@@ -343,7 +350,7 @@
       cursor: grabbing;
     }
 
-    .stage.is-over-watermark {
+    .stage.is-over-layer {
       cursor: move;
     }
 
@@ -472,9 +479,9 @@
       letter-spacing: 0.02em;
     }
 
-    .wm-frame {
+    .wm-frame,
+    .text-frame {
       position: absolute;
-      z-index: 3;
       border: 1.5px dashed rgba(255, 255, 255, 0.76);
       border-radius: 3px;
       box-shadow:
@@ -485,11 +492,22 @@
       transition: opacity 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
     }
 
-    .wm-frame.is-visible {
+    .wm-frame {
+      z-index: 2;
+    }
+
+    .text-frame {
+      z-index: 3;
+      border-color: rgba(255, 232, 202, 0.9);
+    }
+
+    .wm-frame.is-visible,
+    .text-frame.is-visible {
       opacity: 1;
     }
 
-    .wm-frame.is-active {
+    .wm-frame.is-active,
+    .text-frame.is-active {
       border-color: rgba(255, 255, 255, 0.98);
       box-shadow:
         0 0 0 1px rgba(28, 25, 21, 0.5),
@@ -772,6 +790,362 @@
       background: #f2ede5;
     }
 
+    .text-composer {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.48);
+      transition: border-color 160ms ease, background 160ms ease;
+    }
+
+    .text-composer[open] {
+      border-color: var(--line-strong);
+      background: rgba(255, 255, 255, 0.82);
+    }
+
+    .text-composer-summary {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-height: 58px;
+      padding: 10px 11px;
+      border-radius: var(--radius-md);
+      list-style: none;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .text-composer-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .text-composer-summary::marker {
+      content: "";
+    }
+
+    .text-composer-summary:hover .composer-icon {
+      border-color: #cec2b3;
+      color: var(--ink);
+    }
+
+    .text-composer-summary:focus-visible {
+      outline-offset: -3px;
+    }
+
+    .text-composer.is-locked .text-composer-summary {
+      cursor: not-allowed;
+    }
+
+    .text-composer.is-locked .text-composer-summary:hover .composer-icon {
+      border-color: rgba(28, 25, 21, 0.07);
+      color: #b6ac9e;
+    }
+
+    .composer-icon {
+      display: grid;
+      place-items: center;
+      width: 37px;
+      height: 37px;
+      flex: none;
+      border: 1px solid rgba(28, 25, 21, 0.08);
+      border-radius: 10px;
+      color: var(--ink-soft);
+      background: #f7f2eb;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1;
+      transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+    }
+
+    .text-composer.has-text .composer-icon {
+      color: #fffaf5;
+      background: var(--accent);
+      border-color: transparent;
+    }
+
+    .text-summary-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .text-summary-title {
+      overflow: hidden;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.35;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .text-summary-desc {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 10.5px;
+      line-height: 1.35;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .composer-caret {
+      width: 7px;
+      height: 7px;
+      flex: none;
+      margin: 0 4px 3px 0;
+      border-right: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      transform: rotate(45deg);
+      transition: transform 180ms ease;
+    }
+
+    .text-composer[open] .composer-caret {
+      margin-bottom: -2px;
+      transform: rotate(225deg);
+    }
+
+    .text-composer-body {
+      padding: 1px 11px 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .text-field {
+      display: block;
+      margin-top: 10px;
+    }
+
+    .text-field > span {
+      display: block;
+      margin: 0 0 4px 1px;
+      color: var(--muted);
+      font-size: 9.5px;
+      font-weight: 500;
+      line-height: 1.3;
+    }
+
+    .text-input {
+      display: block;
+      width: 100%;
+      height: 39px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: var(--ink);
+      background: rgba(255, 253, 249, 0.9);
+      font-size: 16px;
+      line-height: 1.2;
+      transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+    }
+
+    .text-input::placeholder {
+      color: #b1a698;
+      font-size: 13px;
+    }
+
+    .text-input:hover:not(:disabled) {
+      border-color: var(--line-strong);
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+      outline: none;
+      background: #fffefb;
+      box-shadow: 0 0 0 3px rgba(217, 75, 43, 0.1);
+    }
+
+    .text-input:disabled {
+      color: #a89e90;
+      background: rgba(244, 240, 233, 0.7);
+      cursor: not-allowed;
+    }
+
+    .text-options {
+      display: flex;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .text-option {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .text-option--font {
+      flex: 1 1 128px;
+    }
+
+    .text-option > span {
+      color: var(--muted);
+      font-size: 9.5px;
+      line-height: 1.3;
+    }
+
+    .text-select {
+      width: 100%;
+      height: 36px;
+      padding: 0 28px 0 9px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: var(--ink-soft);
+      background-color: rgba(255, 253, 249, 0.9);
+      background-image:
+        linear-gradient(45deg, transparent 50%, #867c6f 50%),
+        linear-gradient(135deg, #867c6f 50%, transparent 50%);
+      background-position:
+        calc(100% - 14px) 15px,
+        calc(100% - 10px) 15px;
+      background-repeat: no-repeat;
+      background-size: 4px 4px, 4px 4px;
+      font-size: 16px;
+      appearance: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+
+    .text-select:focus {
+      border-color: var(--accent);
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(217, 75, 43, 0.1);
+    }
+
+    .text-select:disabled {
+      color: #a89e90;
+      background-color: rgba(244, 240, 233, 0.7);
+      cursor: not-allowed;
+    }
+
+    .color-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 4px 8px 4px 5px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: rgba(255, 253, 249, 0.9);
+    }
+
+    .color-control input[type="color"] {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .color-control input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    .color-control input[type="color"]::-webkit-color-swatch {
+      border: 1px solid rgba(28, 25, 21, 0.18);
+      border-radius: 50%;
+    }
+
+    .color-control input[type="color"]::-moz-color-swatch {
+      border: 1px solid rgba(28, 25, 21, 0.18);
+      border-radius: 50%;
+    }
+
+    .color-control input[type="color"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .color-control output {
+      color: var(--muted);
+      font-size: 9px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+    }
+
+    .shadow-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 36px;
+      padding: 0 9px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: var(--muted);
+      background: rgba(255, 253, 249, 0.9);
+      font-size: 10.5px;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .shadow-toggle input {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
+    .shadow-toggle:has(input:disabled) {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .text-size-field {
+      margin-top: 14px;
+      padding-top: 11px;
+      border-top: 1px dashed var(--line);
+    }
+
+    .text-composer-footer {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 9px;
+    }
+
+    .composer-note {
+      flex: 1;
+      margin: 0;
+      color: var(--muted-light);
+      font-size: 9.5px;
+      line-height: 1.6;
+    }
+
+    .composer-clear {
+      flex: none;
+      min-height: 28px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 10px;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 150ms ease, background 150ms ease;
+    }
+
+    .composer-clear:hover:not(:disabled) {
+      color: var(--ink);
+      background: #f1ece4;
+    }
+
+    .composer-clear:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
     .panel-rule {
       height: 1px;
       margin: 21px 0;
@@ -961,6 +1335,59 @@
       border-top: 1px solid var(--line);
     }
 
+    .export-format {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 12px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #f1ece4;
+    }
+
+    .format-tab {
+      flex: 1;
+      min-height: 33px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.2;
+      cursor: pointer;
+      transition:
+        color 150ms ease,
+        background 150ms ease,
+        box-shadow 150ms ease;
+    }
+
+    .format-tab:hover:not(:disabled):not([aria-pressed="true"]) {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    .format-tab[aria-pressed="true"] {
+      color: var(--ink);
+      background: #fffdf9;
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.9) inset,
+        0 3px 9px -6px rgba(28, 25, 21, 0.45);
+    }
+
+    .format-tab:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .format-caption {
+      margin: 9px 2px 0;
+      color: var(--muted-light);
+      font-size: 9.5px;
+      line-height: 1.6;
+      text-align: center;
+    }
+
     .download-button {
       display: flex;
       align-items: center;
@@ -1071,6 +1498,89 @@
       height: 12px;
       margin-top: 1px;
       color: var(--sage);
+    }
+
+    .processing-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(242, 238, 231, 0.76);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .processing-overlay:focus {
+      outline: none;
+    }
+
+    .processing-card {
+      width: min(360px, 100%);
+      padding: 25px 24px 22px;
+      border: 1px solid rgba(28, 25, 21, 0.1);
+      border-radius: 20px;
+      background: var(--surface);
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.95) inset,
+        0 30px 80px -42px rgba(58, 44, 28, 0.65);
+      text-align: center;
+    }
+
+    .processing-spinner {
+      display: block;
+      width: 30px;
+      height: 30px;
+      margin: 0 auto 14px;
+      border: 2px solid rgba(217, 75, 43, 0.18);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 780ms linear infinite;
+    }
+
+    .processing-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .processing-detail {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .processing-progress {
+      height: 6px;
+      margin-top: 18px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #eee7dc;
+    }
+
+    .processing-bar {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+      transition: width 180ms ease;
+    }
+
+    .processing-percent {
+      margin: 7px 0 0;
+      color: var(--muted-light);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+    }
+
+    body.is-processing {
+      overflow: hidden;
     }
 
     .site-footer {
@@ -1393,12 +1903,42 @@
         padding-top: 18px;
       }
 
+      .export-format {
+        margin-bottom: 10px;
+      }
+
+      .format-tab {
+        min-height: 39px;
+        font-size: 11px;
+      }
+
+      .format-caption {
+        margin-top: 10px;
+        padding: 0 2px;
+        font-size: 9.5px;
+      }
+
       .download-button {
         min-height: 49px;
       }
 
       .local-note {
         margin-top: 15px;
+      }
+
+      .processing-card {
+        padding: 22px 18px 19px;
+        border-radius: 18px;
+      }
+
+      .text-input {
+        height: 42px;
+      }
+
+      .text-select,
+      .color-control,
+      .shadow-toggle {
+        height: 38px;
       }
 
       .site-footer {
@@ -1526,13 +2066,13 @@
       </div>
     </header>
 
-    <main class="layout">
+    <main class="layout" id="appLayout">
       <section class="preview-panel" aria-labelledby="pageTitle">
         <div class="preview-heading">
           <div>
             <p class="eyebrow">AVATAR WATERMARK</p>
             <h1 id="pageTitle">头像水印合成</h1>
-            <p class="lede">上传头像和水印，自由移动、缩放，导出无损 1:1 PNG。图片始终只在你的浏览器里处理。</p>
+            <p class="lede">上传头像和水印，给水印加上可编辑文字，自由移动、缩放，导出 1:1 PNG 或 GIF 动图。图片始终只在你的浏览器里处理。</p>
           </div>
           <span class="ratio-badge" title="最终导出为 1:1 正方形">
             <span class="ratio-mark" aria-hidden="true"></span>
@@ -1546,12 +2086,13 @@
             id="stage"
             role="application"
             tabindex="0"
-            aria-label="头像水印合成画布。拖动可移动当前图层，使用双指或滚轮缩放。"
+            aria-label="头像水印合成画布。拖动头像、水印或水印文字可调整构图，使用双指或滚轮缩放。"
             aria-describedby="stageTip keyboardHint"
           >
             <canvas id="previewCanvas" aria-hidden="true" draggable="false"></canvas>
 
             <div class="wm-frame" id="wmFrame" aria-hidden="true"></div>
+            <div class="text-frame" id="textFrame" aria-hidden="true"></div>
 
             <div class="empty-state" id="emptyState">
               <div class="empty-icon-wrap" aria-hidden="true">
@@ -1559,19 +2100,19 @@
                 <span class="empty-plus">+</span>
               </div>
               <p class="empty-title">从一张头像开始</p>
-              <p class="empty-text">再配上一枚专属水印，就能完成一张新头像。</p>
+              <p class="empty-text">再配上一枚专属水印和文字，就能完成一张新头像。</p>
               <button class="empty-button" id="emptyUploadButton" type="button">
                 <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
                 <span>选择头像</span>
               </button>
-              <p class="empty-footnote">JPG · PNG · WebP · 不限图片尺寸</p>
+              <p class="empty-footnote">JPG · PNG · WebP · GIF · 不限图片尺寸</p>
             </div>
           </div>
         </div>
 
         <div class="preview-foot">
           <p class="hint" id="stageTip"><span id="stageTipText">先上传一张头像，开始合成</span></p>
-          <span class="format-note">1:1 · LOSSLESS PNG</span>
+          <span class="format-note" id="stageFormatNote">1:1 · LOSSLESS PNG</span>
         </div>
         <p class="sr-only" id="keyboardHint">画布获得焦点后，可用方向键移动当前图层，用加号和减号调整大小，按住 Shift 可加速移动。</p>
       </section>
@@ -1601,7 +2142,7 @@
             </span>
             <span class="upload-main">
               <span class="upload-title" id="avatarTitle">选择一张头像</span>
-              <span class="upload-meta" id="avatarMeta">JPG / PNG / WebP</span>
+              <span class="upload-meta" id="avatarMeta">JPG / PNG / WebP / GIF</span>
             </span>
             <span class="upload-action">
               <span id="avatarActionText">上传</span>
@@ -1614,7 +2155,7 @@
         <div class="field">
           <div class="field-head">
             <span class="step-number" aria-hidden="true">02</span>
-            <h3>添加水印</h3>
+            <h3>水印图片</h3>
             <span class="field-note">建议透明 PNG</span>
           </div>
           <button class="upload-card" id="watermarkCard" type="button">
@@ -1634,11 +2175,105 @@
           <input id="watermarkFile" type="file" accept="image/*" hidden>
         </div>
 
+        <div class="field">
+          <div class="field-head">
+            <span class="step-number" aria-hidden="true">03</span>
+            <h3>水印文字</h3>
+            <span class="field-note">可编辑 · 随水印</span>
+          </div>
+          <details class="text-composer is-locked" id="textComposer">
+            <summary class="text-composer-summary" id="textSummary" aria-disabled="true">
+              <span class="composer-icon" aria-hidden="true">T</span>
+              <span class="text-summary-copy">
+                <span class="text-summary-title" id="textComposerTitle">添加水印文字</span>
+                <span class="text-summary-desc" id="textComposerDesc">先上传水印图片</span>
+              </span>
+              <span class="composer-caret" aria-hidden="true"></span>
+            </summary>
+            <div class="text-composer-body">
+              <label class="text-field">
+                <span>主标题</span>
+                <input
+                  class="text-input"
+                  id="textMain"
+                  type="text"
+                  maxlength="40"
+                  placeholder="例：only 温柔酥"
+                  autocomplete="off"
+                  spellcheck="false"
+                  disabled
+                >
+              </label>
+              <label class="text-field">
+                <span>副标题</span>
+                <input
+                  class="text-input"
+                  id="textSubtitle"
+                  type="text"
+                  maxlength="70"
+                  placeholder="例：I want to be your only love"
+                  autocomplete="off"
+                  spellcheck="false"
+                  disabled
+                >
+              </label>
+              <label class="text-field">
+                <span>编号 / 小字</span>
+                <input
+                  class="text-input"
+                  id="textFootnote"
+                  type="text"
+                  maxlength="70"
+                  placeholder="例：58677-27 · 想成为你的 only love"
+                  autocomplete="off"
+                  spellcheck="false"
+                  disabled
+                >
+              </label>
+
+              <div class="text-options">
+                <label class="text-option text-option--font">
+                  <span>字体</span>
+                  <select class="text-select" id="textFont" disabled>
+                    <option value="sans">现代黑体</option>
+                    <option value="serif">优雅宋体</option>
+                    <option value="kai">手写楷体</option>
+                  </select>
+                </label>
+                <label class="text-option">
+                  <span>颜色</span>
+                  <span class="color-control">
+                    <input id="textColor" type="color" value="#ffffff" aria-label="文字颜色" disabled>
+                    <span id="textColorValue">#FFFFFF</span>
+                  </span>
+                </label>
+                <label class="shadow-toggle">
+                  <input id="textShadow" type="checkbox" checked disabled>
+                  <span>文字阴影</span>
+                </label>
+              </div>
+
+              <div class="slider-field is-muted text-size-field" id="textSizeField">
+                <div class="slider-head">
+                  <label class="slider-label" for="textSize">文字大小</label>
+                  <output class="value-pill" id="textSizeValue" for="textSize">—</output>
+                </div>
+                <input class="range" id="textSize" type="range" min="3" max="30" step="1" value="12" disabled>
+              </div>
+
+              <div class="text-composer-footer">
+                <p class="composer-note">文字是水印的一部分：拖动水印会带着文字一起移动；拖动文字只调整它在水印内的位置。</p>
+                <button class="composer-clear" id="clearTextButton" type="button" disabled>清空文字</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
         <div class="panel-rule" aria-hidden="true"></div>
 
         <section aria-labelledby="adjustTitle">
           <div class="section-heading">
-            <span class="step-number" aria-hidden="true">03</span>
+            <span class="step-number" aria-hidden="true">04</span>
             <h3 id="adjustTitle">调整构图</h3>
             <span class="field-note">拖动 · 双指 · 滚轮</span>
           </div>
@@ -1662,11 +2297,15 @@
 
           <p class="adjust-tip">
             <svg class="icon" aria-hidden="true"><use href="#i-move"></use></svg>
-            <span>直接拖动头像或水印调整位置；滚轮、双指可缩放。位置和大小会原样写入最终 PNG。</span>
+            <span>拖动头像调整构图；拖动水印图片会移动整个水印，文字也会跟随。文字可在水印内单独拖动位置。滚轮 / 双指缩放。</span>
           </p>
         </section>
 
         <div class="export-block">
+          <div class="export-format" id="exportFormat" role="group" aria-label="导出格式" hidden>
+            <button class="format-tab" id="formatGifButton" type="button" data-format="gif" aria-pressed="false">GIF 动图</button>
+            <button class="format-tab" id="formatPngButton" type="button" data-format="png" aria-pressed="false">PNG 当前帧</button>
+          </div>
           <button class="download-button" id="downloadButton" type="button" disabled>
             <span class="spinner" aria-hidden="true"></span>
             <svg class="icon download-icon" aria-hidden="true"><use href="#i-download"></use></svg>
@@ -1675,8 +2314,9 @@
           <p class="export-meta">
             <span id="exportSize">1 : 1 正方形</span>
             <span class="meta-dot" aria-hidden="true"></span>
-            <span>PNG 无损</span>
+            <span id="exportFormatLabel">PNG 无损</span>
           </p>
+          <p class="format-caption" id="formatCaption" hidden>GIF 保留动画，采用 256 色与最高 960px 输出；PNG 当前帧无损。</p>
           <p class="local-note">
             <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
             <span>所有合成均在当前浏览器完成，不会上传服务器</span>
@@ -1686,13 +2326,62 @@
     </main>
 
     <footer class="site-footer">
-      <span>方印 · 简单、本地、无损的头像水印工具</span>
-      <span>JPG / PNG / WebP 上传 · 1:1 PNG 导出</span>
+      <span>方印 · 简单、本地、高清的头像水印工具</span>
+      <span>JPG / PNG / WebP / GIF 上传 · 1:1 PNG / GIF 导出</span>
     </footer>
+  </div>
+
+  <div class="processing-overlay" id="processingOverlay" hidden>
+    <div class="processing-card" role="status" aria-live="polite">
+      <span class="processing-spinner" aria-hidden="true"></span>
+      <p class="processing-title" id="processingTitle">正在生成 GIF…</p>
+      <p class="processing-detail" id="processingDetail">请保持页面打开</p>
+      <div
+        class="processing-progress"
+        id="processingProgress"
+        role="progressbar"
+        aria-label="GIF 生成进度"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+      >
+        <span class="processing-bar" id="processingBar"></span>
+      </div>
+      <p class="processing-percent" id="processingPercent">0%</p>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!--
+    GIF support bundles the following MIT-licensed libraries:
+    modern-gif v2.1.0 - https://github.com/qq15725/modern-gif
+    modern-palette v2.0.0 - https://github.com/qq15725/modern-palette
+    Copyright (c) 2021-PRESENT wxm
+
+    MIT License
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+  -->
+  <script>
+(function(I,E){typeof exports=="object"&&typeof module<"u"?E(exports):typeof define=="function"&&define.amd?define(["exports"],E):(I=typeof globalThis<"u"?globalThis:I||self,E(I.modernGif={}))})(this,function(I){"use strict";var Me=Object.defineProperty;var Le=(I,E,P)=>E in I?Me(I,E,{enumerable:!0,configurable:!0,writable:!0,value:P}):I[E]=P;var x=(I,E,P)=>Le(I,typeof E!="symbol"?E+"":E,P);const E="GIF",P=["87a","89a"];function H(h){const e=new Uint8Array(h.reduce((t,r)=>t+r.byteLength,0));return h.reduce((t,r)=>(e.set(r,t),t+r.byteLength),0),e}function F(h,e,t){let r;if(ArrayBuffer.isView(h))r=h.buffer;else if(h instanceof ArrayBuffer)r=h;else{const l=document.createElement("canvas"),{width:o,height:n}=t||{},i=l.getContext("2d");if(!i)throw new Error("Failed to create canvas context2d");l.width=o??("width"in h?typeof h.width=="number"?h.width:h.width.baseVal.value:0),l.height=n??("height"in h?typeof h.height=="number"?h.height:h.height.baseVal.value:0),i.drawImage(h,0,0,l.width,l.height),r=i.getImageData(0,0,l.width,l.height).data.buffer}switch(e){case"uint8Array":return new Uint8Array(r);case"uint8ClampedArray":return new Uint8ClampedArray(r);case"dataView":return new DataView(r);default:throw new Error("Unsupported output format")}}function be(h){const e=new Image;return e.decoding="sync",e.loading="eager",e.crossOrigin="anonymous",e.src=h,e}function pe(h){return new Promise((e,t)=>{const r=be(h);r.onload=()=>e(r),r.onerror=t})}class me{constructor(e){x(this,"_view");x(this,"offset",0);this._view=F(e,"dataView")}readByte(){return this._view.getUint8(this.offset++)}readBytes(e){return Array.from({length:e}).map(()=>this.readByte())}readString(e){return String.fromCharCode(...this.readBytes(e))}readUnsigned(){return[this._view.getUint16(this.offset,!0),this.offset+=2][0]}readBits(){return this._view.getUint8(this.offset++).toString(2).padStart(8,"0").split("").map(Number)}readColorTable(e){return Array.from({length:e},()=>Array.from(this.readBytes(3)))}readSubBlock(){const e=[];for(;;){const t=this.readByte();if(t===0&&this._view.getUint8(this.offset)!==0)break;e.push(t)}return e}}function ie(h){const e={},t=new me(h),r=()=>({index:0,delay:100,disposal:0}),l=t.readString(3),o=t.readString(3);if(l!==E||!P.includes(o))throw new Error("This is not a 87a/89a GIF data.");e.version=o,e.width=t.readUnsigned(),e.height=t.readUnsigned();const n=t.readBits();e.globalColorTable=!!n[0],e.colorResoluTion=Number.parseInt(n.slice(1,4).join(""),2)+1,e.colorTableSorted=!!n[4];const i=Number.parseInt(n.slice(5,8).join(""),2);e.colorTableSize=2**(i+1),e.backgroundColorIndex=t.readByte(),e.pixelAspectRatio=t.readByte(),e.globalColorTable&&(e.colorTableSize?e.colorTable=t.readColorTable(e.colorTableSize):t.readSubBlock()),e.frames=[];let s=r();const a=[],d=[];for(;;){const c=t.readByte();if(a.push(c),c===44){s.left=t.readUnsigned(),s.top=t.readUnsigned(),s.width=t.readUnsigned(),s.height=t.readUnsigned();const f=t.readBits();s.localColorTable=!!f[0],s.interlaced=!!f[1],s.colorTableSorted=!!f[2],s.reserved=Number.parseInt(f.slice(3,5).join(""),2);const u=Number.parseInt(f.slice(5,8).join(""),2);for(s.colorTableSize=2**(u+1),s.localColorTable&&(s.colorTable=t.readColorTable(s.colorTableSize)),s.lzwMinCodeSize=t.readByte(),s.dataPositions=[];;){const g=t.readByte();if(g===0)break;const w=t.offset;s.dataPositions.push([w,g]),t.offset=w+g}e.frames.push(s),s=r(),s.index=e.frames.length;continue}if(c===33){const f=t.readByte();if(d.push(f),f===255){if(t.readByte()!==11)continue;const u={identifier:t.readString(8),code:t.readString(3),data:[]};`${u.identifier}${u.code}`=="NETSCAPE2.0"&&t.readByte()===3&&(e.looped=!!t.readByte(),e.loopCount=t.readUnsigned()),u.data=t.readSubBlock(),s.application=u;continue}if(f===254){s.comment=t.readSubBlock().map(u=>String.fromCharCode(u)).join("");continue}if(f===249){if(t.readByte()!==4)continue;const u=t.readBits(),g={reserved:Number.parseInt(u.slice(0,3).join(""),2),disposal:Number.parseInt(u.slice(3,6).join(""),2),userInput:!!u[6],transparent:!!u[7],delayTime:t.readUnsigned(),transparentIndex:t.readByte()};t.readSubBlock(),s.graphicControl=g,s.disposal=g.disposal,s.delay=(g.delayTime||10)*10;continue}if(f===1){if(t.readByte()!==1)continue;s.plainText={left:t.readUnsigned(),top:t.readUnsigned(),width:t.readUnsigned(),height:t.readUnsigned(),cellWidth:t.readByte(),cellHeight:t.readByte(),colorIndex:t.readByte(),backgroundColorIndex:t.readByte(),data:t.readSubBlock()};continue}console.warn(`Unknown extension block: 0x${f.toString(16)}`,a.slice(0,a.length-1).map(u=>`0x${u.toString(16)}`),d.slice(0,d.length-1).map(u=>`0x${u.toString(16)}`));continue}if(c===59)break;console.warn(`Unknown block: 0x${c.toString(16)}`,a.slice(0,a.length-1).map(f=>`0x${f.toString(16)}`),d.slice(0,d.length-1).map(f=>`0x${f.toString(16)}`))}return e}function oe(h){const e=new Map,{workerUrl:t}=h;let{workerNumber:r=1}=h;const l=[...Array.from({length:t?r:0})].map(()=>{try{const s=new Worker(t);return s.onmessage=o,s}catch(s){return console.warn(s),null}}).filter(Boolean);r=l.length;function o(s){var c;const{id:a,data:d}=s.data;(c=e.get(a))==null||c(d),e.delete(a)}const n=function(){let s=0;return a=>l[(a??s++)%r]}();return{call:function(){let s=0;return(a,d,c,f)=>new Promise(u=>{const g=n(f);if(!g)return u(void 0);e.set(s,u),g.postMessage({id:s++,type:a,data:d},{transfer:c})})}()}}function se(h,e){const t=Array.from({length:h.length}),r=h.length/e,l=[0,4,2,1],o=[8,8,4,2];let n=0;for(let i=0;i<4;i++)for(let s=l[i];s<r;s+=o[i])t.splice.apply(t,[s*e,e].concat(h.slice(n*e,(n+1)*e))),n++;return t}function ae(h,e,t){const o=t;let n,i,s,a,d,c,f;const u=Array.from({length:t}),g=Array.from({length:4096}),w=Array.from({length:4096}),p=Array.from({length:4097}),y=h,m=1<<y,b=m+1;for(n=m+2,d=-1,s=y+1,i=(1<<s)-1,c=0;c<m;c++)g[c]=0,w[c]=c;let C,S,A,T,B,O;for(C=S=A=T=B=O=0,f=0;f<o;){if(T===0){if(S<s){C+=e[O]<<S,S+=8,O++;continue}if(c=C&i,C>>=s,S-=s,c>n||c===b)break;if(c===m){s=y+1,i=(1<<s)-1,n=m+2,d=-1;continue}if(d===-1){p[T++]=w[c],d=c,A=c;continue}for(a=c,c===n&&(p[T++]=A,c=d);c>m;)p[T++]=w[c],c=g[c];A=w[c]&255,p[T++]=A,n<4096&&(g[n]=d,w[n]=A,n++,!(n&i)&&n<4096&&(s++,i+=n)),d=a}T--,u[B++]=p[T],f++}for(f=B;f<o;f++)u[f]=0;return u}function le(h,e){const t=F(h,"uint8Array");if(e!=null&&e.workerUrl)return oe({workerUrl:e.workerUrl}).call("frames:decode",t,[t.buffer]);const{gif:r=ie(h),range:l}=e??{},{width:o,height:n,colorTable:i,frames:s}=r,a=l?s.slice(l[0],l[1]+1):s,d=a.some(g=>g.disposal===3);let c=new Uint8ClampedArray(o*n*4),f,u=c.slice();return a.map(g=>{const{left:w,top:p,width:y,height:m,interlaced:b,localColorTable:C,colorTable:S,lzwMinCodeSize:A,dataPositions:T,graphicControl:B,delay:O,disposal:W}=g,G=f==null?void 0:f.disposal,Y=p+m,{transparent:M,transparentIndex:ve}=B??{},ee=C?S:i,Re=M?ve:-1,Pe=H(T.map(([N,L])=>t.subarray(N,N+L)));let te=ae(A,Pe,y*m);if(b&&(te=se(te,y)),G===3)c=u.slice();else if(G===2){const{left:N,top:L,width:re,height:X}=f,K=L+X;for(let U=L;U<K;U++){const ne=U*o+N;for(let D=0;D<re;D++){const $=(ne+D)*4;c[$]=c[$+1]=c[$+2]=c[$+3]=0}}}for(let N=p;N<Y;N++){const L=N*o+w,re=(N-p)*y;for(let X=0;X<y;X++){const K=te[re+X],U=(L+X)*4;if(K!==Re){const[ne,D,$]=(ee==null?void 0:ee[K])??[0,0,0];c[U]=ne,c[U+1]=D,c[U+2]=$,c[U+3]=255}}}return d&&W!==1&&W!==3&&(u=c.slice()),f=g,{width:o,height:n,delay:O,data:c.slice()}})}function _e(h,e,t){return le(h,{gif:t,range:[0,Math.max(e,0)]}).pop()}function xe(h,e,t){const r=F(h,"uint8Array"),{frames:l,colorTable:o}=e,n=l[t];if(!n)throw new Error(`This index ${t} does not exist in frames`);const{width:i,height:s,delay:a,interlaced:d,localColorTable:c,colorTable:f,lzwMinCodeSize:u,dataPositions:g,graphicControl:w}=n,{transparent:p,transparentIndex:y}=w??{},m=c?f:o,b=p?y:-1,C=H(g.map(([T,B])=>r.subarray(T,T+B)));let S=ae(u,C,i*s);d&&(S=se(S,i));const A=new Uint8ClampedArray(i*s*4);for(let T=S.length,B=0;B<T;B++){const O=S[B];if(O===b)continue;const[W,G,Y]=(m==null?void 0:m[O])??[0,0,0],M=B*4;A[M]=W,A[M+1]=G,A[M+2]=Y,A[M+3]=255}return{width:i,height:s,delay:a,data:A}}const ye=typeof window<"u",_=65535,v=_*_,Ce=511,Z=[0,20,40,60,80,99,119,139,159,179,199,219,241,264,288,313,340,367,396,427,458,491,526,562,599,637,677,718,761,805,851,898,947,997,1048,1101,1156,1212,1270,1330,1391,1453,1517,1583,1651,1720,1790,1863,1937,2013,2090,2170,2250,2333,2418,2504,2592,2681,2773,2866,2961,3058,3157,3258,3360,3464,3570,3678,3788,3900,4014,4129,4247,4366,4488,4611,4736,4864,4993,5124,5257,5392,5530,5669,5810,5953,6099,6246,6395,6547,6700,6856,7014,7174,7335,7500,7666,7834,8004,8177,8352,8528,8708,8889,9072,9258,9445,9635,9828,10022,10219,10417,10619,10822,11028,11235,11446,11658,11873,12090,12309,12530,12754,12980,13209,13440,13673,13909,14146,14387,14629,14874,15122,15371,15623,15878,16135,16394,16656,16920,17187,17456,17727,18001,18277,18556,18837,19121,19407,19696,19987,20281,20577,20876,21177,21481,21787,22096,22407,22721,23038,23357,23678,24002,24329,24658,24990,25325,25662,26001,26344,26688,27036,27386,27739,28094,28452,28813,29176,29542,29911,30282,30656,31033,31412,31794,32179,32567,32957,33350,33745,34143,34544,34948,35355,35764,36176,36591,37008,37429,37852,38278,38706,39138,39572,40009,40449,40891,41337,41785,42236,42690,43147,43606,44069,44534,45002,45473,45947,46423,46903,47385,47871,48359,48850,49344,49841,50341,50844,51349,51858,52369,52884,53401,53921,54445,54971,55500,56032,56567,57105,57646,58190,58737,59287,59840,60396,60955,61517,62082,62650,63221,63795,64372,64952,65535],ce=[0,6,13,18,22,25,28,31,34,36,38,40,42,44,46,48,50,51,53,54,56,57,59,60,61,62,64,65,66,67,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,86,87,88,89,90,91,91,92,93,94,95,95,96,97,98,98,99,100,101,101,102,103,103,104,105,106,106,107,108,108,109,110,110,111,111,112,113,113,114,115,115,116,116,117,118,118,119,119,120,121,121,122,122,123,123,124,125,125,126,126,127,127,128,128,129,129,130,130,131,132,132,133,133,134,134,135,135,136,136,137,137,138,138,139,139,140,140,140,141,141,142,142,143,143,144,144,145,145,146,146,147,147,147,148,148,149,149,150,150,151,151,151,152,152,153,153,154,154,154,155,155,156,156,156,157,157,158,158,159,159,159,160,160,161,161,161,162,162,163,163,163,164,164,165,165,165,166,166,166,167,167,168,168,168,169,169,169,170,170,171,171,171,172,172,172,173,173,174,174,174,175,175,175,176,176,176,177,177,177,178,178,179,179,179,180,180,180,181,181,181,182,182,182,183,183,183,184,184,184,185,185,185,186,186,186,187,187,187,188,188,188,189,189,189,190,190,190,191,191,191,192,192,192,193,193,193,193,194,194,194,195,195,195,196,196,196,197,197,197,198,198,198,198,199,199,199,200,200,200,201,201,201,201,202,202,202,203,203,203,204,204,204,204,205,205,205,206,206,206,206,207,207,207,208,208,208,208,209,209,209,210,210,210,210,211,211,211,212,212,212,212,213,213,213,214,214,214,214,215,215,215,215,216,216,216,217,217,217,217,218,218,218,218,219,219,219,220,220,220,220,221,221,221,221,222,222,222,222,223,223,223,224,224,224,224,225,225,225,225,226,226,226,226,227,227,227,227,228,228,228,228,229,229,229,229,230,230,230,230,231,231,231,231,232,232,232,232,233,233,233,233,234,234,234,234,235,235,235,235,236,236,236,236,237,237,237,237,238,238,238,238,239,239,239,239,239,240,240,240,240,241,241,241,241,242,242,242,242,243,243,243,243,243,244,244,244,244,245,245,245,245,246,246,246,246,246,247,247,247,247,248,248,248,248,249,249,249,249,249,250,250,250,250,251,251,251,251,251,252,252,252,252,253,253,253,253,253,254,254,254,254,255,255,255];function V(h){let e;if(h<=0)return 0;if(h>=_)return _;e=h*(h*(h+-144107)/_+132114)/_+14379;for(let t=0;t<2;t++){const r=e*e*e,l=h+(2*r+v/2)/v;e=(e*(2*h+(r+v/2)/v)+l/2)/l}return e}function k(h,e){return(h^e)<0?(h-e/2)/e:(h+e/2)/e}function he(h,e,t,r,l=!0,o=[255,255,255]){if(!l){r/=255;const n=1-r;h=h*r+n*o[0]&255,e=e*r+n*o[1]&255,t=t*r+n*o[2]&255}return{r:h,g:e,b:t}}function q(h,e,t){return h<<16|e<<8|t}function de(h,e,t){h=Z[h],e=Z[e],t=Z[t];const r=(27015*h+35149*e+3372*t+_/2)/_,l=(13887*h+44610*e+7038*t+_/2)/_,o=(5787*h+18462*e+41286*t+_/2)/_,n=V(r),i=V(l),s=V(o);return{l:k(13792*n+52010*i-267*s,_),a:k(129628*n-159158*i+29530*s,_),b:k(1698*n+51299*i-52997*s,_)}}function j(h){if(h<=0)return 0;if(h>=_)return 255;{const e=h*Ce,t=~~(e/_),r=e%_,l=ce[t],o=ce[t+1];return(r*(o-l)+_/2)/_+l}}function Ie(h){const e=h.l+k(25974*h.a,_)+k(14143*h.b,_),t=h.l+k(-6918*h.a,_)+k(-4185*h.b,_),r=h.l+k(-5864*h.a,_)+k(-84638*h.b,_),l=e**3/v,o=t**3/v,n=r**3/v,i=~~j((267169*l+-216771*o+15137*n+_/2)/_),s=~~j((-83127*l+171030*o+-22368*n+_/2)/_),a=~~j((-275*l+-46099*o+111909*n+_/2)/_);return{r:i,g:s,b:a}}function Se(h){return new Promise(e=>{const t=new Image;t.decoding="sync",t.loading="eager",t.crossOrigin="anonymous",t.onload=()=>e(t),t.onerror=()=>e(t),t.src=h})}class z{constructor(){this.readable=new ReadableStream({start:e=>this._rsControler=e}),this.writable=new WritableStream({write:async e=>{let t;switch(typeof e){case"string":{const r=await Se(e),l=z.ctx2d,o=l.canvas;l.clearRect(0,0,o.width,o.height),o.width=r.width,o.height=r.height,l.drawImage(r,0,0,o.width,o.height),t=l.getImageData(0,0,o.width,o.height).data;break}default:if(ArrayBuffer.isView(e))t=new Uint8ClampedArray(e.buffer);else if(e instanceof ArrayBuffer)t=new Uint8ClampedArray(e);else if(Array.isArray(e))if(Array.isArray(e[0])){const r=[];for(let l=e.length,o=0;o<l;o++)r.push(e[o][0]??0,e[o][1]??0,e[o][2]??0,e[o][3]??255);t=new Uint8ClampedArray(r)}else t=new Uint8ClampedArray(e);else{const r=z.ctx2d,l=r.canvas;r.clearRect(0,0,l.width,l.height),l.width=typeof e.width=="number"?e.width:e.width.baseVal.value,l.height=typeof e.height=="number"?e.height:e.height.baseVal.value,r.drawImage(e,0,0,l.width,l.height),t=r.getImageData(0,0,l.width,l.height).data}break}this._rsControler.enqueue(t)},close:()=>{this._rsControler.close()}})}static get ctx2d(){if(!this._ctx2d){if(!ye)throw new Error("Failed to get ImageToPixels.ctx2d, not in browser.");const e=document.createElement("canvas").getContext("2d",{willReadFrequently:!0});if(!e)throw new Error("Failed to get ImageToPixels.ctx2d, getContext('2d') return null.");this._ctx2d=e}return this._ctx2d}}class Q{constructor(e){this.maxColors=e,this.readable=new ReadableStream({start:t=>this._rsControler=t}),this.writable=new WritableStream({write:t=>{this._rsControler.enqueue(this._boxesToQuantizedColors(this._colorsToBoxes(t)))},close:()=>{this._rsControler.close()}})}static createSorter(e){const t=e[0],r=e[1],l=e[2];return(o,n)=>o.lab[t]-n.lab[t]||o.lab[r]-n.lab[r]||o.lab[l]-n.lab[l]}_colorsToBoxes(e){let t={start:0,end:e.length-1,sorted:null,count:0,score:0,weight:0,sort:"lab",avg:{l:0,a:0,b:0}};const r=[t];let l=1;const o=(a,d,c)=>a>=d?d>=c?"lab":a>=c?"lba":"bla":a>=c?"alb":d>=c?"abl":"bal",n=a=>{const{start:d,end:c}=a;a.count=c-d+1,a.weight=0;const f={l:0,a:0,b:0};for(let g=d;g<=c;g++){const w=e[g];f.l+=w.lab.l*w.count,f.a+=w.lab.a*w.count,f.b+=w.lab.b*w.count,a.weight+=w.count}a.avg.l=f.l/a.weight,a.avg.a=f.a/a.weight,a.avg.b=f.b/a.weight;const u={l:0,a:0,b:0};for(let g=d;g<=c;g++){const w=e[g];u.l+=(w.lab.l-a.avg.l)**2*w.count,u.a+=(w.lab.a-a.avg.a)**2*w.count,u.b+=(w.lab.b-a.avg.b)**2*w.count}a.sort=o(u.l,u.a,u.b),a.score=Math.max(u.l,u.a,u.b)},i=(a,d)=>{const c={start:d+1,end:a.end,sorted:a.sorted,count:0,score:0,weight:0,sort:"lab",avg:{l:0,a:0,b:0}};n(c),a.end-=c.count,n(a),r.push(c),l++},s=()=>{let a=-1,d=-1;if(l===this.maxColors)return-1;for(let c=0;c<l;c++){const f=r[c];f.count>=2&&f.score>d&&(a=c,d=f.score)}return a};for(n(t);t&&t.count>1;){const{start:a,end:d,sort:c,sorted:f}=t;if(c!==f){const y=e.slice(a,d+1).sort(Q.createSorter(c));for(let m=y.length,b=0;b<m;b++)e[a+b]=y[b];t.sorted=c}const u=t.weight+1>>1;let g=a,w=0;for(;g<d-1&&(w+=e[g].count,!(w>u));g++);i(t,g);const p=s();t=p>=0?r[p]:null}return r}_boxesToQuantizedColors(e){const t=e.reduce((r,l)=>r+l.weight,0);return e.map(r=>{const{r:l,g:o,b:n}=Ie(r.avg);return{rgbInt:q(l,o,n),rgb:{r:l,g:o,b:n},hex:`#${l.toString(16).padStart(2,"0")}${o.toString(16).padStart(2,"0")}${n.toString(16).padStart(2,"0")}`,lab:r.avg,count:r.weight,percentage:r.weight/t}}).sort((r,l)=>r.rgbInt-l.rgbInt)}}class Te{constructor(e,t,r){this.statsMode=e,this.premultipliedAlpha=t,this.tint=r,this._colors=[],this._cache=new Map,this.readable=new ReadableStream({start:l=>this._rsControler=l}),this.writable=new WritableStream({write:l=>{for(let o=l.length,n=0;n<o;n+=4){let i=l[n],s=l[n+1],a=l[n+2];const d=l[n+3];if(this.statsMode==="diff"&&this._previousPixels&&i===this._previousPixels[n]&&s===this._previousPixels[n+1]&&a===this._previousPixels[n+2]&&d===this._previousPixels[n+3])continue;({r:i,g:s,b:a}=he(i,s,a,d,this.premultipliedAlpha,this.tint));const c=q(i,s,a),f={rgbInt:c,lab:de(i,s,a),count:1},u=c%32768;let g=this._cache.get(u);g||this._cache.set(u,g=new Map);let w=g.get(c);if(w!==void 0){this._colors[w].count++;continue}w=this._colors.push(f)-1,g.set(c,w)}this.statsMode==="diff"&&(this._previousPixels=l)},close:()=>{this._rsControler.enqueue(this._colors.slice()),this._rsControler.close(),this._colors.length=0,this._cache.clear(),this._previousPixels=void 0}})}}class fe{constructor(e=[],t=!1,r=[255,255,255]){this._premultipliedAlpha=t,this._tint=r,this._cache=new Map,this._colorMap=[],e.length&&this.setup(e)}setup(e){e=e.sort((n,i)=>n.rgbInt-i.rgbInt),this._cache.clear();const t=[],r=new Map;for(let n=-1,i=e.length,s=0;s<i;s++){const{rgbInt:a}=e[s];if(a===n){r.set(s,!0);continue}n=a}o({min:[-65535,-65535,-65535],max:[65535,65535,65535]}),this._colorMap=t;function l(n){const i={min:[65535,65535,65535],max:[-65535,-65535,-65535]},s=[];for(let g=e.length,w=0;w<g;w++){const{lab:p}=e[w];r.has(w)||p.l<n.min[0]||p.a<n.min[1]||p.b<n.min[2]||p.l>n.max[0]||p.a>n.max[1]||p.b>n.max[2]||(p.l<i.min[0]&&(i.min[0]=p.l),p.a<i.min[1]&&(i.min[1]=p.a),p.b<i.min[2]&&(i.min[2]=p.b),p.l>i.max[0]&&(i.max[0]=p.l),p.a>i.max[1]&&(i.max[1]=p.a),p.b>i.max[2]&&(i.max[2]=p.b),s.push({lab:p,index:w}))}let a="l",d=0;if(!s.length)return{index:-1,longest:a,longestIndex:d};const c=i.max[0]-i.min[0],f=i.max[1]-i.min[1],u=i.max[2]-i.min[2];return u>=c&&u>=f&&(a="b",d=2),f>=c&&f>=u&&(a="a",d=1),c>=f&&c>=u&&(a="l",d=0),{index:s.sort((g,w)=>g.lab[a]-w.lab[a])[s.length>>1].index,longest:a,longestIndex:d}}function o(n){const{index:i,longest:s,longestIndex:a}=l(n);if(i<0)return-1;r.set(i,!0);const{lab:d}=e[i],c={left:0,right:0,longest:s,lab:d,index:i},f=t.push(c)-1,u={max:[...n.max],min:[...n.min]},g={max:[...n.max],min:[...n.min]};u.max[a]=d[s],g.min[a]=Math.min(d[s]+1,65535);const w=o(u);let p=-1;return g.min[a]<=g.max[a]&&(p=o(g)),c.left=w,c.right=p,f}}_colormapNearestNode(e,t,r){const{left:l,right:o,longest:n,lab:i,index:s}=this._colorMap[e],a=Math.min((t.l-i.l)**2+(t.a-i.a)**2+(t.b-i.b)**2,4294967294);a<r.dist&&(r.index=s,r.dist=a);let d,c;if(l!==-1||o!==-1){const f=t[n]-i[n];f<=0?(d=l,c=o):(d=o,c=l),d!==-1&&this._colormapNearestNode(d,t,r),c!==-1&&f**2<r.dist&&this._colormapNearestNode(c,t,r)}}findNearestIndex(e,t,r,l=255){({r:e,g:t,b:r}=he(e,t,r,l,this._premultipliedAlpha,this._tint));const o=q(e,t,r),n=o%32768;let i=this._cache.get(n);i||this._cache.set(n,i=new Map);let s=i.get(o);if(s!==void 0)return s;const a={dist:Number.MAX_SAFE_INTEGER,index:-1};return this._colormapNearestNode(0,de(e,t,r),a),s=a.index,i.set(o,s),s}}class Ee{constructor(e={}){this.colors=[],this.config=this._resolveOptions(e),this._stream=this._createStream()}_resolveOptions(e){const{maxColors:t=256,statsMode:r="full",algorithm:l="median-cut",premultipliedAlpha:o=!1,tint:n=[255,255,255],samples:i=[]}=e;return{maxColors:t,statsMode:r,algorithm:l,premultipliedAlpha:o,tint:n,samples:i}}_createStream(){let e;switch(this.config.algorithm){case"median-cut":default:e=new Q(this.config.maxColors);break}return new ReadableStream({start:t=>{this._streamControler=t,this.config.samples.forEach(r=>t.enqueue(r))}}).pipeThrough(new z).pipeThrough(new Te(this.config.statsMode,this.config.premultipliedAlpha,this.config.tint)).pipeThrough(e)}addSample(e){this._streamControler.enqueue(e)}generate(){return new Promise(e=>{this._streamControler.close(),this._stream.pipeTo(new WritableStream({write:t=>{this.colors=t,this.finder=new fe(t,this.config.premultipliedAlpha,this.config.tint),this._stream=this._createStream(),e(t)}}))})}match(e){var t;let r;if(typeof e=="number")r=[e>>24&255,e>>16&255,e>>8&255,e&255];else if(typeof e=="string"){const n=e.replace(/^#/,"");r=[`${n[0]}${n[1]}`,`${n[2]}${n[3]}`,`${n[4]}${n[5]}`].map(i=>parseInt(i,16))}else if(Array.isArray(e))r=e;else throw new TypeError("Unsupported color format");const l=(t=this.finder)==null?void 0:t.findNearestIndex(r[0],r[1],r[2],r[3]);if(l===void 0||l<0)return;const o=this.colors[l];if(o)return{color:o,index:l}}toColors(){return this.colors.slice()}toHexColors(){return this.colors.map(e=>e.hex)}toRgbColors(){return this.colors.map(e=>e.rgb)}toRgbIntColors(){return this.colors.map(e=>e.rgbInt)}toLabColors(){return this.colors.map(e=>e.lab)}toUint8Array(e=this.colors.length*4){var t;let r;const l=new Uint8ClampedArray(e);for(let o=0;o<e;o++){const n=o*4,i=((t=this.colors[o])==null?void 0:t.rgb)??r;i&&(l[n]=i.r,l[n+1]=i.g,l[n+2]=i.b,l[n+3]=255,r=i)}return l}clear(){this.colors.length=0,this._stream=this._createStream()}}const R=class R{constructor(e=!0){this.isDebug=e}time(e){this.isDebug&&console.time(`${R.prefix} ${e}`)}timeEnd(e){this.isDebug&&console.timeEnd(`${R.prefix} ${e}`)}debug(...e){this.isDebug&&console.debug(R.prefix,...e)}warn(...e){this.isDebug&&console.warn(R.prefix,...e)}};x(R,"prefix","[modern-gif]");let J=R;class Ae{constructor(e){x(this,"_rsControler");x(this,"_frames",[]);x(this,"readable",new ReadableStream({start:e=>this._rsControler=e}));x(this,"writable",new WritableStream({write:e=>{this._frames.push(e)},close:()=>{const e=this._config.backgroundColorIndex;let t;this._frames.forEach((r,l)=>{var y;const{width:o=1,height:n=1,data:i}=r,s=r.transparent||(((y=this._frames[l+1])==null?void 0:y.transparent)??!0);let a=0,d=0,c=o-1,f=n-1,u;if(s){for(;d<f;){let m=!0;for(let b=0;b<o;b++)if(i[o*d+b]!==e){m=!1;break}if(!m)break;d++}for(;f>d;){let m=!0;for(let b=0;b<o;b++)if(i[o*f+b]!==e){m=!1;break}if(!m)break;f--}for(;a<c;){let m=!0;for(let b=d;b<f;b++)if(i[o*b+a]!==e){m=!1;break}if(!m)break;a++}for(;c>a;){let m=!0;for(let b=d;b<f;b++)if(i[o*b+c]!==e){m=!1;break}if(!m)break;c--}}else{if(t){for(;d<f;){let m=!0;for(let b=0;b<o;b++){const C=o*d+b;if(i[C]!==t[C]){m=!1;break}}if(!m)break;d++}for(;f>d;){let m=!0;for(let b=0;b<o;b++){const C=o*f+b;if(i[C]!==t[C]){m=!1;break}}if(!m)break;f--}if(d===f)a=c;else{for(;a<c;){let m=!0;for(let b=d;b<=f;b++){const C=b*o+a;if(i[C]!==t[C]){m=!1;break}}if(!m)break;a++}for(;c>a;){let m=!0;for(let b=d;b<=f;b++){const C=b*o+c;if(i[C]!==t[C]){m=!1;break}}if(!m)break;c--}}}u=t,t=i}const g=c+1-a,w=f+1-d,p=new Uint8ClampedArray(g*w);for(let m=0;m<w;m++)for(let b=0;b<g;b++){const C=m*g+b,S=(d+m)*o+(a+b);if(!s&&u&&i[S]===u[S]){p[C]=e;continue}p[C]=i[S]}this._rsControler.enqueue({...r,left:a,top:d,width:g,height:w,disposal:s?2:1,data:p,graphicControl:{...r.graphicControl,transparent:!0,transparentIndex:e}})}),this._rsControler.close()}}));this._config=e}}class ue{constructor(e=4096){x(this,"_chunks");x(this,"_chunkIndex",0);x(this,"_chunkOffset",0);this._chunkByteLength=e,this._chunks=[this._createChunk()]}get cursor(){return[this._chunkIndex,this._chunkOffset]}_createChunk(){return new DataView(new ArrayBuffer(this._chunkByteLength))}writeByte(e,t){t?this._chunks[t[0]].setUint8(t[1],e):(this._chunkOffset>=this._chunkByteLength&&(this._chunks[++this._chunkIndex]=this._createChunk(),this._chunkOffset=0),this._chunks[this._chunkIndex].setUint8(this._chunkOffset++,e))}writeBytes(e){e.forEach(t=>this.writeByte(t))}writeString(e){e.split("").forEach(t=>{this.writeByte(t.charCodeAt(0))})}writeUnsigned(e){this.writeBytes([e&255,e>>8&255])}calculateDistance(e){return this._chunkIndex*this._chunkByteLength+this._chunkOffset-(e[0]*this._chunkByteLength+e[1])}toUint8Array(){this._chunks[this._chunkIndex]=new DataView(this._chunks[this._chunkIndex].buffer.slice(0,this._chunkOffset));const e=new Uint8Array(this._chunks.reduce((r,l)=>r+l.byteLength,0));let t=0;return this._chunks.forEach(r=>{e.set(new Uint8Array(r.buffer),t),t+=r.byteLength}),this._chunks=[this._createChunk()],this._chunkIndex=0,this._chunkOffset=0,e}}class Be{constructor(e){x(this,"_rsControler");x(this,"_frames",[]);x(this,"readable",new ReadableStream({start:e=>this._rsControler=e}));x(this,"writable",new WritableStream({write:e=>{this._frames.push(e)},close:()=>{const e=this._encodeHeader(),t=H(this._frames),r=new Uint8Array(e.length+t.byteLength+1);r.set(e),r.set(t,e.byteLength),r[r.length-1]=59,this._rsControler.enqueue(r),this._rsControler.close(),this._frames.length=0}}));this._config=e}_encodeHeader(){var l,o;const e={version:"89a",looped:!0,loopCount:0,pixelAspectRatio:0,...this._config};if(e.width<=0||e.width>65535)throw new Error("Width invalid.");if(e.height<=0||e.height>65535)throw new Error("Height invalid.");let t=0;if((l=e.colorTable)!=null&&l.length){let n=e.colorTable.length;if(n<2||n>256||n&n-1)throw new Error("Invalid color table length, must be power of 2 and 2 .. 256.");for(;n>>=1;)++t;if(n=1<<t,e.colorTableSize=--t,e.backgroundColorIndex>=n)throw new Error("Background index out of range.");if(e.backgroundColorIndex===0)throw new Error("Background index explicitly passed as 0.")}const r=new ue;return r.writeString(E),r.writeString(e.version),r.writeUnsigned(e.width),r.writeUnsigned(e.height),r.writeByte(Number.parseInt(`${e.colorTableSize?1:0}1110${e.colorTableSize.toString(2).padStart(3,"0")}`,2)),r.writeByte(e.backgroundColorIndex),r.writeByte(e.pixelAspectRatio),r.writeBytes(((o=e.colorTable)==null?void 0:o.flat())??[]),e.looped&&(r.writeByte(33),r.writeByte(255),r.writeByte(11),r.writeString("NETSCAPE2.0"),r.writeByte(3),r.writeByte(1),r.writeUnsigned(e.loopCount),r.writeByte(0)),r.toUint8Array()}}function ke(h,e,t){t.writeByte(h);let r=t.cursor;t.writeByte(0);const l=1<<h,o=l-1,n=l+1;let i=n+1,s=h+1,a=0,d=0;function c(m){for(;a>=m;)t.writeByte(d&255),d>>=8,a-=8,t.calculateDistance(r)===256&&(t.writeByte(255,r),r=t.cursor,t.writeByte(0))}function f(m){d|=m<<a,a+=s,c(8)}let u=e[0]&o,g={},w,p,y;f(l);for(let m=e.length,b=1;b<m;++b)if(y=e[b]&o,w=u<<8|y,p=g[w],p===void 0){for(d|=u<<a,a+=s;a>=8;)t.writeByte(d&255),d>>=8,a-=8,t.calculateDistance(r)===256&&(t.writeByte(255,r),r=t.cursor,t.writeByte(0));i===4096?(f(l),i=n+1,s=h+1,g={}):(i>=1<<s&&++s,g[w]=i++),u=y}else u=p;f(u),f(n),c(1),t.calculateDistance(r)===1?t.writeByte(0,r):(t.writeByte(t.calculateDistance(r)-1,r),t.writeByte(0))}class Ne{constructor(e){x(this,"_rsControler");x(this,"readable",new ReadableStream({start:e=>this._rsControler=e}));x(this,"writable",new WritableStream({write:e=>{var g,w;const t=new ue,{left:r=0,top:l=0,width:o=0,height:n=0,delay:i=100,colorTable:s}=e;let{disposal:a=0}=e;const d=(g=e.graphicControl)==null?void 0:g.transparent;let c=((w=e.graphicControl)==null?void 0:w.transparentIndex)??255;if(r<0||r>65535)throw new Error("Left invalid.");if(l<0||l>65535)throw new Error("Top invalid.");if(o<=0||o>65535)throw new Error("Width invalid.");if(n<=0||n>65535)throw new Error("Height invalid.");let f=8,u=s?s.length:0;if(u){if(u<2||u>256||u&u-1)throw new Error("Invalid color table length, must be power of 2 and 2 .. 256.");for(;u>>=1;)++f}t.writeByte(33),t.writeByte(249),t.writeByte(4),d?a||(a=2):c=0,t.writeByte(Number.parseInt(`000${Number(a&7).toString(2).padStart(3,"0")}0${d?1:0}`,2)),t.writeUnsigned(i/10),t.writeByte(c),t.writeByte(0),t.writeByte(44),t.writeUnsigned(r),t.writeUnsigned(l),t.writeUnsigned(o),t.writeUnsigned(n),s!=null&&s.length?(t.writeByte(Number.parseInt(`10000${(f-1).toString(2).padStart(3,"0")}`,2)),t.writeBytes(s.flat())):t.writeByte(0),ke(f,e.data,t),this._rsControler.enqueue(t.toUint8Array())},close:()=>this._rsControler.close()}));this._config=e}}const ge={"floyd-steinberg":[[7/16,1,0],[3/16,-1,1],[5/16,0,1],[1/16,1,1]],atkinson:[[1/8,1,0],[1/8,2,0],[1/8,-1,1],[1/8,0,1],[1/8,1,1],[1/8,0,2]],stucki:[[8/42,1,0],[4/42,2,0],[2/42,-2,1],[4/42,-1,1],[8/42,0,1],[4/42,1,1],[2/42,2,1],[1/42,-2,2],[2/42,-1,2],[4/42,0,2],[2/42,1,2],[1/42,2,2]]};class Oe{constructor(e,t){x(this,"_rsControler");x(this,"_finder");x(this,"_colors");x(this,"readable",new ReadableStream({start:e=>this._rsControler=e}));x(this,"writable",new WritableStream({write:e=>{const t=this._config.backgroundColorIndex,r=e.data;if(e.width&&e.height&&(this._config.dither||this._config.ditherTransparency)){const n=(i,s,a)=>(s*e.width+i)*4+a;if(this._config.dither){const i=ge[this._config.dither];for(let s=0;s<e.height;s++)for(let a=0;a<e.width;a++){const d=n(a,s,0),c={r:r[d],g:r[d+1],b:r[d+2]},f=this._colors[this._finder.findNearestIndex(c.r,c.g,c.b,this._config.premultipliedAlpha?r[d+3]:255)].rgb,u={r:c.r-f.r,g:c.g-f.g,b:c.b-f.b};r[d]=f.r,r[d+1]=f.g,r[d+2]=f.b;for(const[g,w,p]of i){const y=w<0?a+w>=0:a+w<e.width,m=p<0?s+p>=0:s+p<e.height;if(y&&m){const b=n(a+w,s+p,0);r[b]+=u.r*g,r[b+1]+=u.g*g,r[b+2]+=u.b*g}}}}if(this._config.ditherTransparency){const i=ge[this._config.ditherTransparency];for(let s=0;s<e.height;s++)for(let a=0;a<e.width;a++){const d=n(a,s,3),c=r[d],f=c<128?0:255,u=c-f;r[d]=f;for(const[g,w,p]of i){const y=w<0?a+w>=0:a+w<e.width,m=p<0?s+p>=0:s+p<e.height;if(y&&m){const b=n(a+w,s+p,3);r[b]+=u*g}}}}}let l=!1;const o=new Uint8ClampedArray(r.length/4);for(let n=r.length,i=0;i<n;i+=4)r[i+3]===0?(o[i/4]=t,l=!0):o[i/4]=this._finder.findNearestIndex(r[i],r[i+1],r[i+2],r[i+3]);this._rsControler.enqueue({...e,data:o,transparent:l})},close:()=>{this._rsControler.close()}}));this._config=e,this._finder=new fe(t,e.premultipliedAlpha,e.tint),this._colors=t}}class we{constructor(e){x(this,"_logger");x(this,"_palette");x(this,"_config");x(this,"_encodingFrames",[]);x(this,"_encodeUUID",0);x(this,"_worker");var t;this._logger=new J(!!e.debug),this._config=this._resolveOptions(e),this._palette=new Ee({maxColors:this._config.maxColors,premultipliedAlpha:this._config.premultipliedAlpha,tint:this._config.tint}),this._config.workerUrl?(this._worker=oe({workerUrl:this._config.workerUrl}),this._worker.call("encoder:init",e)):(t=this._config.frames)==null||t.forEach(r=>this.encode(r))}_resolveOptions(e){["width","height"].forEach(i=>{typeof e[i]<"u"&&Math.floor(e[i])!==e[i]&&(console.warn(`${i} cannot be a floating point number`),e[i]=Math.floor(e[i]))});const{colorTableSize:t=256,backgroundColorIndex:r=t-1,maxColors:l=t-1,premultipliedAlpha:o=!1,tint:n=[255,255,255]}=e;return{...e,colorTableSize:t,backgroundColorIndex:r,maxColors:l,premultipliedAlpha:o,tint:n}}async encode(e){if(this._worker){let n;return ArrayBuffer.isView(e.data)?n=[e.data.buffer]:e.data instanceof ArrayBuffer&&(n=[e.data]),this._worker.call("encoder:encode",e,n)}const t=this._encodeUUID;this._encodeUUID++;const{width:r=this._config.width,height:l=this._config.height}=e;let{data:o}=e;try{this._logger.time(`palette:sample-${t}`),o=typeof o=="string"?await pe(o):o,o=F(o,"uint8ClampedArray",{width:r,height:l}),this._encodingFrames.push({...e,width:r,height:l,data:o}),this._palette.addSample(o)}finally{this._logger.timeEnd(`palette:sample-${t}`)}}async flush(e){if(this._worker)return this._worker.call("encoder:flush",e);this._logger.time("palette:generate");const t=await this._palette.generate();this._logger.timeEnd("palette:generate");const r=t.map(o=>[o.rgb.r,o.rgb.g,o.rgb.b]);for(;r.length<this._config.colorTableSize;)r.push([0,0,0]);this._logger.debug("palette:maxColors",this._config.maxColors),this._logger.isDebug&&console.debug(t.map(()=>"%c ").join(""),...t.map(o=>`margin: 1px; background: ${o.hex}`)),this._logger.time("encode");const l=await new Promise(o=>{new ReadableStream({start:n=>{this._encodingFrames.forEach(i=>{n.enqueue(i)}),n.close()}}).pipeThrough(new Oe(this._config,t)).pipeThrough(new Ae(this._config)).pipeThrough(new Ne(this._config)).pipeThrough(new Be({...this._config,colorTable:r})).pipeTo(new WritableStream({write:n=>o(n)}))});switch(this._logger.timeEnd("encode"),this._encodingFrames=[],this._encodeUUID=0,e){case"blob":return new Blob([l.buffer],{type:"image/gif"});case"arrayBuffer":default:return l.buffer}}}function Ue(h){return new we(h).flush(h.format)}I.Encoder=we,I.decode=ie,I.decodeFrame=_e,I.decodeFrames=le,I.decodeUndisposedFrame=xe,I.encode=Ue,Object.defineProperty(I,Symbol.toStringTag,{value:"Module"})});
+  </script>
   <script>
     (() => {
       'use strict';
@@ -1708,15 +2397,33 @@
       const WM_MAX_SIZE = 100;
       const WM_DEFAULT_SIZE = 28;
       const WM_EDGE_MARGIN = 0.045;
+      const GIF_MAX_SIDE = 960;
+      const GIF_MAX_SOURCE_PIXELS = 50000000;
+      const GIF_MIN_DELAY = 20;
+      const GIF_DEFAULT_DELAY = 100;
+      const TEXT_REF = 1000;
+      const TEXT_SIZE_MIN = 3;
+      const TEXT_SIZE_MAX = 30;
+      const TEXT_SIZE_DEFAULT = 12;
+      const TEXT_DEFAULT_LOCAL_X = 0.5;
+      const TEXT_DEFAULT_LOCAL_Y = 0.5;
+      const TEXT_FONTS = {
+        sans: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif',
+        serif: '"Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif',
+        kai: '"Kaiti SC", "STKaiti", "KaiTi", "Kaiti", "Noto Serif CJK SC", serif'
+      };
 
       const byId = (id) => document.getElementById(id);
       const els = {
         stage: byId('stage'),
+        appLayout: byId('appLayout'),
         canvas: byId('previewCanvas'),
         emptyState: byId('emptyState'),
         emptyUploadButton: byId('emptyUploadButton'),
         wmFrame: byId('wmFrame'),
+        textFrame: byId('textFrame'),
         stageTipText: byId('stageTipText'),
+        stageFormatNote: byId('stageFormatNote'),
         avatarCard: byId('avatarCard'),
         avatarFile: byId('avatarFile'),
         avatarThumbImg: byId('avatarThumbImg'),
@@ -1736,25 +2443,66 @@
         wmSize: byId('wmSize'),
         wmSizeValue: byId('wmSizeValue'),
         wmSliderField: byId('wmSliderField'),
+        textComposer: byId('textComposer'),
+        textSummary: byId('textSummary'),
+        textComposerTitle: byId('textComposerTitle'),
+        textComposerDesc: byId('textComposerDesc'),
+        textMain: byId('textMain'),
+        textSubtitle: byId('textSubtitle'),
+        textFootnote: byId('textFootnote'),
+        textFont: byId('textFont'),
+        textColor: byId('textColor'),
+        textColorValue: byId('textColorValue'),
+        textShadow: byId('textShadow'),
+        textSize: byId('textSize'),
+        textSizeValue: byId('textSizeValue'),
+        textSizeField: byId('textSizeField'),
+        clearTextButton: byId('clearTextButton'),
         avatarTransparencyHint: byId('avatarTransparencyHint'),
         downloadButton: byId('downloadButton'),
         downloadLabel: byId('downloadLabel'),
         exportSize: byId('exportSize'),
+        exportFormat: byId('exportFormat'),
+        formatGifButton: byId('formatGifButton'),
+        formatPngButton: byId('formatPngButton'),
+        exportFormatLabel: byId('exportFormatLabel'),
+        formatCaption: byId('formatCaption'),
+        processingOverlay: byId('processingOverlay'),
+        processingTitle: byId('processingTitle'),
+        processingDetail: byId('processingDetail'),
+        processingProgress: byId('processingProgress'),
+        processingBar: byId('processingBar'),
+        processingPercent: byId('processingPercent'),
         toast: byId('toast')
       };
 
       const state = {
         avatar: null,
         watermark: null,
+        text: {
+          title: '',
+          subtitle: '',
+          footnote: '',
+          size: TEXT_SIZE_DEFAULT,
+          font: 'sans',
+          color: '#ffffff',
+          shadow: true,
+          localX: TEXT_DEFAULT_LOCAL_X,
+          localY: TEXT_DEFAULT_LOCAL_Y
+        },
         active: null,
         loading: { avatar: false, watermark: false },
-        exporting: false
+        exporting: false,
+        outputFormat: 'png'
       };
 
       const pointers = new Map();
+      const textMeasureContext = document.createElement('canvas').getContext('2d');
+      const gifLibrary = window.modernGif || null;
       let drag = null;
       let pinch = null;
       let previewFrame = 0;
+      let gifPlaybackTimer = 0;
       let toastTimer = 0;
 
       const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
@@ -1772,15 +2520,29 @@
       function avatarGeometry() {
         if (!state.avatar) return null;
         const { img, zoom, x, y } = state.avatar;
-        const coverScale = Math.max(1 / img.naturalWidth, 1 / img.naturalHeight);
-        const width = img.naturalWidth * coverScale * zoom;
-        const height = img.naturalHeight * coverScale * zoom;
+        const sourceWidth = state.avatar.sourceWidth || img.naturalWidth;
+        const sourceHeight = state.avatar.sourceHeight || img.naturalHeight;
+        const coverScale = Math.max(1 / sourceWidth, 1 / sourceHeight);
+        const width = sourceWidth * coverScale * zoom;
+        const height = sourceHeight * coverScale * zoom;
         return {
           x: clampPoint(x, width),
           y: clampPoint(y, height),
           width,
           height
         };
+      }
+
+      function getAvatarFrameSource(frameIndex) {
+        if (!state.avatar) return null;
+        const frames = state.avatar.frames;
+        if (frames && frames.length) {
+          const index = Number.isInteger(frameIndex)
+            ? ((frameIndex % frames.length) + frames.length) % frames.length
+            : clamp(state.avatar.currentFrame || 0, 0, frames.length - 1);
+          return frames[index] ? frames[index].bitmap : frames[0].bitmap;
+        }
+        return state.avatar.img;
       }
 
       function watermarkGeometry() {
@@ -1814,20 +2576,162 @@
         state.watermark.y = geometry.y;
       }
 
-      function drawScene(ctx, side) {
+      function hasTextContent() {
+        return Boolean(
+          state.text.title.trim() ||
+          state.text.subtitle.trim() ||
+          state.text.footnote.trim()
+        );
+      }
+
+      function getTextLayout() {
+        if (!state.watermark || !hasTextContent() || !textMeasureContext) return null;
+
+        const group = watermarkGeometry();
+        if (!group) return null;
+
+        const fontStack = TEXT_FONTS[state.text.font] || TEXT_FONTS.sans;
+        const mainFontPx = (state.text.size / 100) * group.width * TEXT_REF;
+        const rawLines = [];
+        const title = state.text.title.trim();
+        const subtitle = state.text.subtitle.trim();
+        const footnote = state.text.footnote.trim();
+
+        if (title) {
+          rawLines.push({
+            kind: 'title',
+            text: title,
+            fontPx: mainFontPx,
+            weight: 700,
+            alpha: 1,
+            lineHeight: 1.16
+          });
+        }
+        if (subtitle) {
+          rawLines.push({
+            kind: 'subtitle',
+            text: subtitle,
+            fontPx: mainFontPx * 0.42,
+            weight: 500,
+            alpha: 0.93,
+            lineHeight: 1.28
+          });
+        }
+        if (footnote) {
+          rawLines.push({
+            kind: 'footnote',
+            text: footnote,
+            fontPx: mainFontPx * 0.32,
+            weight: 400,
+            alpha: 0.82,
+            lineHeight: 1.3
+          });
+        }
+
+        let cursor = 0;
+        let previous = null;
+        const lines = rawLines.map((line) => {
+          const gapBefore = previous
+            ? previous.fontPx * (line.kind === 'subtitle' ? 0.1 : 0.13)
+            : 0;
+          const lineHeightPx = line.fontPx * line.lineHeight;
+          const top = cursor + gapBefore;
+          textMeasureContext.font = `${line.weight} ${line.fontPx}px ${fontStack}`;
+          const width = textMeasureContext.measureText(line.text).width;
+          const measured = {
+            ...line,
+            width,
+            gapBefore,
+            lineHeightPx,
+            top,
+            centerY: top + lineHeightPx / 2
+          };
+          cursor = top + lineHeightPx;
+          previous = measured;
+          return measured;
+        });
+
+        const width = Math.max(
+          1,
+          ...lines.map((line) => line.width)
+        );
+        const height = Math.max(1, cursor);
+        const localX = clamp(state.text.localX, 0, 1);
+        const localY = clamp(state.text.localY, 0, 1);
+
+        return {
+          group,
+          lines,
+          width,
+          height,
+          fontStack,
+          mainFontPx,
+          centerX: group.x - group.width / 2 + localX * group.width,
+          centerY: group.y - group.height / 2 + localY * group.height
+        };
+      }
+
+      function drawTextLayer(ctx, side) {
+        const layout = getTextLayout();
+        if (!layout) return;
+
+        const factor = side / TEXT_REF;
+        const centerX = layout.centerX * side;
+        const blockTop = (layout.centerY - layout.height / 2 / TEXT_REF) * side;
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = state.text.color;
+
+        if (state.text.shadow) {
+          const mainPx = layout.mainFontPx * factor;
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+          ctx.shadowBlur = Math.max(1.5, mainPx * 0.17);
+          ctx.shadowOffsetY = Math.max(1, mainPx * 0.035);
+        }
+
+        layout.lines.forEach((line) => {
+          ctx.globalAlpha = line.alpha;
+          ctx.font = `${line.weight} ${line.fontPx * factor}px ${layout.fontStack}`;
+          ctx.fillText(line.text, centerX, blockTop + line.centerY * factor);
+        });
+
+        ctx.restore();
+      }
+
+      function clampTextLocalPosition() {
+        const layout = getTextLayout();
+        if (!layout) return;
+
+        const halfWidth = (layout.width / TEXT_REF) / 2 / layout.group.width;
+        const halfHeight = (layout.height / TEXT_REF) / 2 / layout.group.height;
+
+        state.text.localX = halfWidth < 0.5
+          ? clamp(state.text.localX, halfWidth, 1 - halfWidth)
+          : 0.5;
+        state.text.localY = halfHeight < 0.5
+          ? clamp(state.text.localY, halfHeight, 1 - halfHeight)
+          : 0.5;
+      }
+
+      function drawScene(ctx, side, frameIndex) {
         ctx.clearRect(0, 0, side, side);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
 
         if (state.avatar) {
           const avatar = avatarGeometry();
-          ctx.drawImage(
-            state.avatar.img,
-            (avatar.x - avatar.width / 2) * side,
-            (avatar.y - avatar.height / 2) * side,
-            avatar.width * side,
-            avatar.height * side
-          );
+          const source = getAvatarFrameSource(frameIndex);
+          if (source) {
+            ctx.drawImage(
+              source,
+              (avatar.x - avatar.width / 2) * side,
+              (avatar.y - avatar.height / 2) * side,
+              avatar.width * side,
+              avatar.height * side
+            );
+          }
         }
 
         if (state.watermark) {
@@ -1840,6 +2744,75 @@
             watermark.height * side
           );
         }
+
+        drawTextLayer(ctx, side);
+      }
+
+      function releaseAvatarFrames(avatar) {
+        if (!avatar || !avatar.frames) return;
+        avatar.frames.forEach((frame) => {
+          try {
+            frame.bitmap.close?.();
+          } catch (error) {
+            // ImageBitmap 已经在部分浏览器中释放时忽略。
+          }
+        });
+      }
+
+      function stopGifPreview() {
+        if (gifPlaybackTimer) {
+          window.clearTimeout(gifPlaybackTimer);
+          gifPlaybackTimer = 0;
+        }
+      }
+
+      function scheduleNextGifFrame(avatar) {
+        if (
+          !avatar ||
+          !avatar.frames ||
+          avatar.frames.length < 2 ||
+          state.exporting ||
+          document.hidden
+        ) {
+          return;
+        }
+
+        const frame = avatar.frames[avatar.currentFrame];
+        const delay = clamp(
+          frame && Number.isFinite(frame.delay) ? frame.delay : GIF_DEFAULT_DELAY,
+          GIF_MIN_DELAY,
+          60000
+        );
+
+        gifPlaybackTimer = window.setTimeout(() => {
+          gifPlaybackTimer = 0;
+          if (
+            state.avatar !== avatar ||
+            !avatar.frames ||
+            state.exporting ||
+            document.hidden
+          ) {
+            return;
+          }
+          avatar.currentFrame = (avatar.currentFrame + 1) % avatar.frames.length;
+          schedulePreview();
+          scheduleNextGifFrame(avatar);
+        }, delay);
+      }
+
+      function startGifPreview() {
+        stopGifPreview();
+        const avatar = state.avatar;
+        if (
+          !avatar ||
+          !avatar.frames ||
+          avatar.frames.length < 2 ||
+          state.exporting ||
+          document.hidden
+        ) {
+          return;
+        }
+        scheduleNextGifFrame(avatar);
       }
 
       function drawPreview() {
@@ -1850,6 +2823,7 @@
         if (!ctx) return;
         drawScene(ctx, side);
         updateWatermarkFrame();
+        updateTextFrame();
       }
 
       function schedulePreview() {
@@ -1894,6 +2868,26 @@
         els.wmFrame.style.height = `${geometry.height * 100}%`;
       }
 
+      function updateTextFrame() {
+        const layout = getTextLayout();
+        const active = Boolean(state.avatar && layout && state.active === 'text');
+        els.textFrame.classList.toggle('is-visible', active);
+        els.textFrame.classList.toggle('is-active', active);
+
+        if (!active) {
+          els.textFrame.style.width = '0px';
+          els.textFrame.style.height = '0px';
+          return;
+        }
+
+        const width = layout.width / TEXT_REF;
+        const height = layout.height / TEXT_REF;
+        els.textFrame.style.left = `${(layout.centerX - width / 2) * 100}%`;
+        els.textFrame.style.top = `${(layout.centerY - height / 2) * 100}%`;
+        els.textFrame.style.width = `${width * 100}%`;
+        els.textFrame.style.height = `${height * 100}%`;
+      }
+
       function updateHint() {
         if (!state.avatar && !state.watermark) {
           els.stageTipText.textContent = '先上传一张头像，开始合成';
@@ -1910,17 +2904,35 @@
           return;
         }
 
-        els.stageTipText.textContent = state.active === 'watermark'
-          ? '拖动水印移动位置 · 滚轮 / 双指缩放'
-          : '拖动画面移动头像 · 滚轮 / 双指缩放';
+        if (state.active === 'text' && hasTextContent()) {
+          els.stageTipText.textContent = '拖动文字调整水印内位置 · 文字会随水印移动';
+          return;
+        }
+
+        if (state.active === 'watermark') {
+          els.stageTipText.textContent = hasTextContent()
+            ? '拖动水印整体移动 · 文字会一起移动'
+            : '拖动水印移动位置 · 滚轮 / 双指缩放';
+          return;
+        }
+
+        els.stageTipText.textContent = '拖动画面移动头像 · 滚轮 / 双指缩放';
       }
 
       function setActive(layer) {
-        if (layer === 'watermark' && !state.watermark) layer = state.avatar ? 'avatar' : null;
-        if (layer === 'avatar' && !state.avatar) layer = state.watermark ? 'watermark' : null;
+        if (layer === 'text' && !(state.watermark && hasTextContent())) {
+          layer = state.watermark ? 'watermark' : (state.avatar ? 'avatar' : null);
+        }
+        if (layer === 'watermark' && !state.watermark) {
+          layer = state.avatar ? 'avatar' : null;
+        }
+        if (layer === 'avatar' && !state.avatar) {
+          layer = state.watermark ? 'watermark' : null;
+        }
         state.active = layer;
         updateHint();
         updateWatermarkFrame();
+        updateTextFrame();
       }
 
       function paintRange(input) {
@@ -1934,6 +2946,7 @@
       function syncSliders() {
         const hasAvatar = Boolean(state.avatar);
         const hasWatermark = Boolean(state.watermark);
+        const hasText = hasWatermark && hasTextContent();
 
         if (hasAvatar) {
           els.avatarZoom.value = String(Math.round(state.avatar.zoom * 100));
@@ -1955,20 +2968,39 @@
           els.wmSize.removeAttribute('aria-valuetext');
         }
 
+        if (hasText) {
+          els.textSize.value = String(Math.round(state.text.size));
+          els.textSizeValue.textContent = `${Math.round(state.text.size)}%`;
+          els.textSize.setAttribute('aria-valuetext', `${Math.round(state.text.size)}%`);
+        } else {
+          els.textSize.value = els.textSize.min;
+          els.textSizeValue.textContent = '—';
+          els.textSize.removeAttribute('aria-valuetext');
+        }
+
         paintRange(els.avatarZoom);
         paintRange(els.wmSize);
+        paintRange(els.textSize);
         els.avatarSliderField.classList.toggle('is-muted', !hasAvatar);
         els.wmSliderField.classList.toggle('is-muted', !hasWatermark);
+        els.textSizeField.classList.toggle('is-muted', !hasText);
         els.avatarTransparencyHint.hidden = !hasAvatar || state.avatar.zoom >= 1;
       }
 
       function getExportSide() {
         if (!state.avatar) return 0;
+        const sourceWidth = state.avatar.sourceWidth || state.avatar.img.naturalWidth;
+        const sourceHeight = state.avatar.sourceHeight || state.avatar.img.naturalHeight;
         const shortSide = Math.min(
-          state.avatar.img.naturalWidth,
-          state.avatar.img.naturalHeight
+          sourceWidth,
+          sourceHeight
         );
         return Math.max(1, Math.min(MAX_EXPORT_SIDE, Math.round(shortSide)));
+      }
+
+      function getGifExportSide() {
+        const side = getExportSide();
+        return side ? Math.max(1, Math.min(GIF_MAX_SIDE, side)) : 0;
       }
 
       function formatFileName(name, maxLength = 28) {
@@ -1993,9 +3025,31 @@
       function refreshUI() {
         const hasAvatar = Boolean(state.avatar);
         const hasWatermark = Boolean(state.watermark);
+        const hasText = hasWatermark && hasTextContent();
+        const isGif = Boolean(
+          hasAvatar &&
+          state.avatar.isGif &&
+          state.avatar.frames &&
+          state.avatar.frames.length
+        );
+        const sourceWidth = hasAvatar
+          ? (state.avatar.sourceWidth || state.avatar.img.naturalWidth)
+          : 0;
+        const sourceHeight = hasAvatar
+          ? (state.avatar.sourceHeight || state.avatar.img.naturalHeight)
+          : 0;
         const busy = state.loading.avatar || state.loading.watermark;
         const ready = hasAvatar && hasWatermark && !busy && !state.exporting;
 
+        if (!isGif) {
+          state.outputFormat = 'png';
+        } else if (state.outputFormat !== 'gif' && state.outputFormat !== 'png') {
+          state.outputFormat = 'gif';
+        }
+
+        if (state.active === 'text' && !hasText) {
+          state.active = hasWatermark ? 'watermark' : (hasAvatar ? 'avatar' : null);
+        }
         if (state.active === 'watermark' && !hasWatermark) {
           state.active = hasAvatar ? 'avatar' : null;
         }
@@ -2022,12 +3076,14 @@
         } else if (hasAvatar) {
           els.avatarTitle.textContent = formatFileName(state.avatar.file.name);
           els.avatarTitle.title = state.avatar.file.name;
-          els.avatarMeta.textContent = `${state.avatar.img.naturalWidth} × ${state.avatar.img.naturalHeight} px`;
+          els.avatarMeta.textContent = `${sourceWidth} × ${sourceHeight} px${
+            isGif ? ` · ${state.avatar.frames.length} 帧 GIF` : ''
+          }`;
           els.avatarActionText.textContent = '更换';
         } else {
           els.avatarTitle.textContent = '选择一张头像';
           els.avatarTitle.removeAttribute('title');
-          els.avatarMeta.textContent = 'JPG / PNG / WebP';
+          els.avatarMeta.textContent = 'JPG / PNG / WebP / GIF';
           els.avatarActionText.textContent = '上传';
         }
 
@@ -2047,6 +3103,27 @@
           els.watermarkActionText.textContent = '上传';
         }
 
+        [els.textMain, els.textSubtitle, els.textFootnote, els.textFont, els.textColor, els.textShadow]
+          .forEach((control) => {
+            control.disabled = !hasWatermark;
+          });
+
+        if (!hasWatermark && els.textComposer.open) {
+          els.textComposer.open = false;
+        }
+
+        els.textComposer.classList.toggle('is-locked', !hasWatermark);
+        els.textComposer.classList.toggle('has-text', hasText);
+        els.textSummary.setAttribute('aria-disabled', String(!hasWatermark));
+        els.textComposerTitle.textContent = hasText ? '编辑水印文字' : '添加水印文字';
+        els.textComposerDesc.textContent = !hasWatermark
+          ? '先上传水印图片'
+          : hasText
+            ? '文字已添加，会随水印一起移动'
+            : '主标题 / 副标题 / 编号小字';
+        els.textSize.disabled = !hasText;
+        els.clearTextButton.disabled = !hasText;
+
         els.avatarCard.setAttribute(
           'aria-label',
           hasAvatar ? '更换头像图片，当前已添加' : '上传头像图片'
@@ -2059,26 +3136,60 @@
         els.resetButton.disabled = !hasAvatar && !hasWatermark;
         els.avatarZoom.disabled = !hasAvatar;
         els.wmSize.disabled = !hasWatermark;
+        els.formatGifButton.disabled = state.exporting || state.loading.avatar;
+        els.formatPngButton.disabled = state.exporting || state.loading.avatar;
+        els.exportFormat.hidden = !isGif;
+        els.formatCaption.hidden = !isGif;
+        if (isGif) {
+          els.formatGifButton.textContent = state.avatar.frames.length > 1
+            ? 'GIF 动图'
+            : 'GIF 图片';
+        }
+        els.formatGifButton.setAttribute(
+          'aria-pressed',
+          String(isGif && state.outputFormat === 'gif')
+        );
+        els.formatPngButton.setAttribute(
+          'aria-pressed',
+          String(isGif && state.outputFormat === 'png')
+        );
         els.downloadButton.disabled = !ready;
         els.downloadButton.classList.toggle('is-busy', state.exporting);
         els.downloadButton.setAttribute('aria-busy', String(state.exporting));
-        els.downloadLabel.textContent = state.exporting ? '正在生成 PNG…' : '下载 PNG 头像';
+        const gifActive = isGif && state.outputFormat === 'gif';
+        const exportKind = gifActive ? 'GIF' : 'PNG';
+        els.downloadLabel.textContent = state.exporting
+          ? `正在生成 ${exportKind}…`
+          : gifActive
+            ? '下载 GIF 头像'
+            : isGif
+              ? '下载 PNG 当前帧'
+              : '下载 PNG 头像';
+        els.exportFormatLabel.textContent = gifActive
+          ? `GIF · ${state.avatar.frames.length} 帧`
+          : isGif
+            ? '当前帧 PNG'
+            : 'PNG 无损';
+        els.stageFormatNote.textContent = isGif ? '1:1 · PNG / GIF' : '1:1 · LOSSLESS PNG';
 
         if (hasAvatar && hasWatermark) {
-          const side = getExportSide();
+          const side = gifActive ? getGifExportSide() : getExportSide();
           els.exportSize.textContent = `${side} × ${side} px`;
-          const shortSide = Math.min(
-            state.avatar.img.naturalWidth,
-            state.avatar.img.naturalHeight
-          );
-          if (shortSide > MAX_EXPORT_SIDE) {
+          const shortSide = Math.min(sourceWidth, sourceHeight);
+          if (gifActive && shortSide > GIF_MAX_SIDE) {
+            els.exportSize.title = `原图短边为 ${shortSide}px，GIF 按 ${GIF_MAX_SIDE}px 输出上限`;
+          } else if (shortSide > MAX_EXPORT_SIDE) {
             els.exportSize.title = `原图短边为 ${shortSide}px，按浏览器安全上限 ${MAX_EXPORT_SIDE}px 导出`;
           } else {
             els.exportSize.removeAttribute('title');
           }
           els.downloadButton.title = state.exporting
             ? '正在生成图片'
-            : `导出 ${side} × ${side} 无损 PNG`;
+            : gifActive
+              ? `导出 ${side} × ${side} GIF 动图（${state.avatar.frames.length} 帧）`
+              : isGif
+                ? `导出当前帧 ${side} × ${side} 无损 PNG`
+                : `导出 ${side} × ${side} 无损 PNG`;
         } else if (hasAvatar) {
           els.exportSize.textContent = '上传水印后可导出';
           els.exportSize.removeAttribute('title');
@@ -2096,6 +3207,7 @@
         syncSliders();
         updateHint();
         updateWatermarkFrame();
+        updateTextFrame();
       }
 
       function showToast(message, type = 'info') {
@@ -2121,50 +3233,193 @@
         watermark.y = clampPoint(1 - WM_EDGE_MARGIN - height / 2, height);
       }
 
-      function loadImageFile(file, kind) {
+      async function looksLikeGif(file) {
+        try {
+          const header = new Uint8Array(await file.slice(0, 6).arrayBuffer());
+          const signature = String.fromCharCode(...header);
+          return signature === 'GIF87a' || signature === 'GIF89a';
+        } catch (error) {
+          return file.type === 'image/gif' || /\.gif$/i.test(file.name);
+        }
+      }
+
+      async function createFrameImage(frame) {
+        const pixels = frame.data instanceof Uint8ClampedArray
+          ? frame.data
+          : new Uint8ClampedArray(frame.data);
+        const imageData = new ImageData(pixels, frame.width, frame.height);
+
+        if (typeof createImageBitmap === 'function') {
+          try {
+            return await createImageBitmap(imageData);
+          } catch (error) {
+            // 某些浏览器环境不支持 ImageBitmap 时退回画布。
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = frame.width;
+        canvas.height = frame.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas 2D context is unavailable.');
+        ctx.putImageData(imageData, 0, 0);
+        return canvas;
+      }
+
+      async function decodeGifAvatar(file) {
+        if (!gifLibrary) {
+          const error = new Error('GIF decoder is unavailable.');
+          error.code = 'GIF_UNSUPPORTED';
+          throw error;
+        }
+
+        const buffer = await file.arrayBuffer();
+        const parsed = gifLibrary.decode(buffer);
+        const frameCount = parsed && parsed.frames ? parsed.frames.length : 0;
+        if (!parsed || !parsed.width || !parsed.height || !frameCount) {
+          throw new Error('Invalid GIF data.');
+        }
+
+        if (parsed.width * parsed.height * frameCount > GIF_MAX_SOURCE_PIXELS) {
+          const error = new Error('GIF is too large to decode safely.');
+          error.code = 'GIF_TOO_LARGE';
+          throw error;
+        }
+
+        const decodedFrames = gifLibrary.decodeFrames(buffer, { gif: parsed });
+        const frames = [];
+        try {
+          for (let index = 0; index < decodedFrames.length; index += 1) {
+            const frame = decodedFrames[index];
+            if (!frame || !frame.width || !frame.height || !frame.data) {
+              throw new Error('GIF frame is invalid.');
+            }
+            const bitmap = await createFrameImage(frame);
+            const sourceDelay = Number(frame.delay);
+            frames.push({
+              bitmap,
+              delay: clamp(
+                Number.isFinite(sourceDelay) ? sourceDelay : GIF_DEFAULT_DELAY,
+                GIF_MIN_DELAY,
+                60000
+              )
+            });
+            decodedFrames[index] = null;
+
+            // 动图帧较多时，给主线程留一点时间更新忙碌状态。
+            if (decodedFrames.length > 16 && index % 4 === 3) {
+              await new Promise((resolve) => window.setTimeout(resolve, 0));
+            }
+          }
+        } catch (error) {
+          frames.forEach((frame) => frame.bitmap.close?.());
+          throw error;
+        }
+
+        return {
+          width: parsed.width,
+          height: parsed.height,
+          frames,
+          looped: Boolean(parsed.looped),
+          loopCount: parsed.loopCount || 0
+        };
+      }
+
+      function gifFallbackMessage(error) {
+        if (error && error.code === 'GIF_TOO_LARGE') {
+          return 'GIF 动画过大，已按静态首帧载入；可先压缩 GIF 再试';
+        }
+        return 'GIF 动画读取失败，已按静态图片载入';
+      }
+
+      async function loadImageFile(file, kind) {
         if (!file || state.loading[kind]) return;
 
         if (file.type && !file.type.startsWith('image/')) {
-          showToast('请选择图片文件（JPG、PNG 或 WebP）', 'error');
+          showToast('请选择图片文件（JPG、PNG、WebP 或 GIF）', 'error');
           return;
         }
 
         state.loading[kind] = true;
         refreshUI();
 
-        const objectUrl = URL.createObjectURL(file);
-        const img = new Image();
-        let settled = false;
+        let objectUrl = null;
+        let committed = false;
 
-        const failed = () => {
-          if (settled) return;
-          settled = true;
-          URL.revokeObjectURL(objectUrl);
-          state.loading[kind] = false;
-          refreshUI();
-          showToast('无法读取这张图片，请换用 JPG、PNG 或 WebP 格式', 'error');
-        };
+        try {
+          const gifCandidate = kind === 'avatar' ? await looksLikeGif(file) : false;
+          objectUrl = URL.createObjectURL(file);
 
-        img.onload = () => {
-          if (settled) return;
+          const img = new Image();
+          img.decoding = 'async';
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = () => reject(new Error('Image could not be decoded.'));
+            img.src = objectUrl;
+          });
+
           if (!img.naturalWidth || !img.naturalHeight) {
-            failed();
-            return;
+            throw new Error('Image has no intrinsic dimensions.');
           }
-          settled = true;
 
-          const previousUrl = state[kind] ? state[kind].url : null;
+          let gifData = null;
+          let gifError = null;
+          if (gifCandidate) {
+            try {
+              gifData = await decodeGifAvatar(file);
+            } catch (error) {
+              gifError = error;
+              console.warn('GIF decode failed; falling back to a static image.', error);
+            }
+          }
+
           if (kind === 'avatar') {
+            const previousAvatar = state.avatar;
+            stopGifPreview();
             state.avatar = {
               img,
               url: objectUrl,
               file,
+              sourceWidth: gifData ? gifData.width : img.naturalWidth,
+              sourceHeight: gifData ? gifData.height : img.naturalHeight,
               zoom: AVATAR_DEFAULT_ZOOM,
               x: 0.5,
-              y: 0.5
+              y: 0.5,
+              isGif: Boolean(gifData),
+              frames: gifData ? gifData.frames : null,
+              currentFrame: 0,
+              looped: gifData ? gifData.looped : false,
+              loopCount: gifData ? gifData.loopCount : 0
             };
+            state.outputFormat = gifData ? 'gif' : 'png';
+
+            if (previousAvatar) {
+              releaseAvatarFrames(previousAvatar);
+              URL.revokeObjectURL(previousAvatar.url);
+            }
+            committed = true;
+            state.loading[kind] = false;
             setActive('avatar');
+            refreshUI();
+            schedulePreview();
+            startGifPreview();
+
+            if (gifError) {
+              showToast(gifFallbackMessage(gifError), 'error');
+            } else if (gifData) {
+              const frameLabel = gifData.frames.length > 1
+                ? `GIF 动图（${gifData.frames.length} 帧）`
+                : 'GIF 图片';
+              showToast(
+                state.watermark
+                  ? `${frameLabel}已添加`
+                  : `${frameLabel}已添加，再上传一枚水印吧`
+              );
+            } else if (!state.watermark) {
+              showToast('头像已添加，再上传一枚水印吧');
+            }
           } else {
+            const previousWatermark = state.watermark;
             const nextWatermark = {
               img,
               url: objectUrl,
@@ -2175,28 +3430,32 @@
             };
             defaultWatermarkPlacement(nextWatermark);
             state.watermark = nextWatermark;
+            if (hasTextContent()) clampTextLocalPosition();
+
+            if (previousWatermark) {
+              URL.revokeObjectURL(previousWatermark.url);
+            }
+            committed = true;
+            state.loading[kind] = false;
             setActive('watermark');
-          }
-
-          if (previousUrl) URL.revokeObjectURL(previousUrl);
-          state.loading[kind] = false;
-          refreshUI();
-          schedulePreview();
-
-          if (kind === 'avatar' && !state.watermark) {
-            showToast('头像已添加，再上传一枚水印吧');
-          } else if (kind === 'watermark') {
+            refreshUI();
+            schedulePreview();
             showToast(
               state.avatar
-                ? '水印已添加，可直接拖动调整位置'
+                ? '水印已添加，可继续为它添加文字'
                 : '水印已添加，再上传头像即可预览'
             );
           }
-        };
-
-        img.onerror = failed;
-        img.decoding = 'async';
-        img.src = objectUrl;
+        } catch (error) {
+          if (!committed) {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            state.loading[kind] = false;
+            refreshUI();
+            showToast('无法读取这张图片，请换用 JPG、PNG、WebP 或 GIF 格式', 'error');
+          } else {
+            console.error(error);
+          }
+        }
       }
 
       function setAvatarZoom(nextZoom) {
@@ -2232,6 +3491,21 @@
         schedulePreview();
       }
 
+      function setTextLocalPosition(localX, localY) {
+        state.text.localX = clamp(localX, 0, 1);
+        state.text.localY = clamp(localY, 0, 1);
+        clampTextLocalPosition();
+        schedulePreview();
+      }
+
+      function setTextSize(nextSize) {
+        if (!state.watermark || !hasTextContent()) return;
+        state.text.size = clamp(nextSize, TEXT_SIZE_MIN, TEXT_SIZE_MAX);
+        clampTextLocalPosition();
+        syncSliders();
+        schedulePreview();
+      }
+
       function pointInWatermark(clientX, clientY, padding = 0) {
         if (!state.avatar || !state.watermark) return false;
         const rect = els.stage.getBoundingClientRect();
@@ -2249,18 +3523,39 @@
         );
       }
 
+      function pointInText(clientX, clientY, padding = 0) {
+        if (!state.avatar || !state.watermark || !hasTextContent()) return false;
+        const rect = els.stage.getBoundingClientRect();
+        if (!rect.width || !rect.height) return false;
+        const layout = getTextLayout();
+        if (!layout) return false;
+
+        const x = (clientX - rect.left) / rect.width;
+        const y = (clientY - rect.top) / rect.height;
+        const width = layout.width / TEXT_REF;
+        const height = layout.height / TEXT_REF;
+        const padX = padding / rect.width;
+        const padY = padding / rect.height;
+
+        return (
+          x >= layout.centerX - width / 2 - padX &&
+          x <= layout.centerX + width / 2 + padX &&
+          y >= layout.centerY - height / 2 - padY &&
+          y <= layout.centerY + height / 2 + padY
+        );
+      }
+
       function hitLayer(clientX, clientY, padding = 0) {
         if (!state.avatar) return null;
+        if (pointInText(clientX, clientY, padding)) return 'text';
         return pointInWatermark(clientX, clientY, padding) ? 'watermark' : 'avatar';
       }
 
       function updateHoverCursor(event) {
         if (!state.avatar || pointers.size > 0) return;
         if (event.pointerType !== 'mouse') return;
-        els.stage.classList.toggle(
-          'is-over-watermark',
-          pointInWatermark(event.clientX, event.clientY, 4)
-        );
+        const layer = hitLayer(event.clientX, event.clientY, 4);
+        els.stage.classList.toggle('is-over-layer', layer === 'watermark' || layer === 'text');
       }
 
       function beginPinch() {
@@ -2272,9 +3567,13 @@
         );
         if (distance < 12) return;
 
+        const inWatermarkGroup =
+          state.watermark &&
+          (state.active === 'watermark' || state.active === 'text');
+
         pinch = {
           distance,
-          layer: state.active === 'watermark' && state.watermark ? 'watermark' : 'avatar',
+          layer: inWatermarkGroup ? 'watermark' : 'avatar',
           zoom: state.avatar ? state.avatar.zoom : AVATAR_DEFAULT_ZOOM,
           size: state.watermark ? state.watermark.size : WM_DEFAULT_SIZE
         };
@@ -2300,18 +3599,22 @@
         if (pointers.size === 1) {
           const layer = hitLayer(event.clientX, event.clientY, 12) || 'avatar';
           setActive(layer);
-          const layerState = layer === 'watermark' ? state.watermark : state.avatar;
+          const layerState = layer === 'text'
+            ? state.text
+            : layer === 'watermark'
+              ? state.watermark
+              : state.avatar;
           if (!layerState) return;
           drag = {
             pointerId: event.pointerId,
             layer,
             startX: event.clientX,
             startY: event.clientY,
-            originX: layerState.x,
-            originY: layerState.y
+            originX: layer === 'text' ? layerState.localX : layerState.x,
+            originY: layer === 'text' ? layerState.localY : layerState.y
           };
           els.stage.classList.add('is-dragging');
-          els.stage.classList.remove('is-over-watermark');
+          els.stage.classList.remove('is-over-layer');
         } else if (pointers.size === 2) {
           beginPinch();
         }
@@ -2347,7 +3650,14 @@
         const dx = (event.clientX - drag.startX) / rect.width;
         const dy = (event.clientY - drag.startY) / rect.height;
 
-        if (drag.layer === 'watermark') {
+        if (drag.layer === 'text') {
+          const group = watermarkGeometry();
+          if (!group) return;
+          setTextLocalPosition(
+            drag.originX + dx / group.width,
+            drag.originY + dy / group.height
+          );
+        } else if (drag.layer === 'watermark') {
           setWatermarkPosition(drag.originX + dx, drag.originY + dy);
         } else {
           setAvatarPosition(drag.originX + dx, drag.originY + dy);
@@ -2380,7 +3690,7 @@
         pointers.clear();
         drag = null;
         pinch = null;
-        els.stage.classList.remove('is-dragging', 'is-pinching', 'is-over-watermark');
+        els.stage.classList.remove('is-dragging', 'is-pinching', 'is-over-layer');
       }
 
       function handleWheel(event) {
@@ -2397,7 +3707,7 @@
         const layer = hitLayer(event.clientX, event.clientY);
         setActive(layer);
 
-        if (layer === 'watermark') {
+        if (layer === 'watermark' || layer === 'text') {
           setWatermarkSize(state.watermark.size * factor);
         } else {
           setAvatarZoom(state.avatar.zoom * factor);
@@ -2409,13 +3719,41 @@
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         els.stage.classList.remove('is-pointer-focused');
 
-        const layer = state.active === 'watermark' && state.watermark
-          ? 'watermark'
-          : 'avatar';
+        const layer = state.active === 'text' && hasTextContent()
+          ? 'text'
+          : state.active === 'watermark' && state.watermark
+            ? 'watermark'
+            : 'avatar';
         const step = event.shiftKey ? 0.05 : 0.01;
         let handled = true;
 
-        if (layer === 'watermark') {
+        if (layer === 'text') {
+          const current = state.text;
+          switch (event.key) {
+            case 'ArrowLeft':
+              setTextLocalPosition(current.localX - step, current.localY);
+              break;
+            case 'ArrowRight':
+              setTextLocalPosition(current.localX + step, current.localY);
+              break;
+            case 'ArrowUp':
+              setTextLocalPosition(current.localX, current.localY - step);
+              break;
+            case 'ArrowDown':
+              setTextLocalPosition(current.localX, current.localY + step);
+              break;
+            case '+':
+            case '=':
+              setWatermarkSize(state.watermark.size * 1.08);
+              break;
+            case '-':
+            case '_':
+              setWatermarkSize(state.watermark.size / 1.08);
+              break;
+            default:
+              handled = false;
+          }
+        } else if (layer === 'watermark') {
           const current = state.watermark;
           switch (event.key) {
             case 'ArrowLeft':
@@ -2483,6 +3821,11 @@
         if (state.watermark) {
           defaultWatermarkPlacement(state.watermark);
         }
+        if (hasTextContent()) {
+          state.text.localX = TEXT_DEFAULT_LOCAL_X;
+          state.text.localY = TEXT_DEFAULT_LOCAL_Y;
+          state.text.size = TEXT_SIZE_DEFAULT;
+        }
 
         setActive(state.avatar ? 'avatar' : 'watermark');
         syncSliders();
@@ -2528,12 +3871,56 @@
         window.setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
 
-      async function exportImage() {
+      function setAppInert(isInert) {
+        if ('inert' in els.appLayout) {
+          els.appLayout.inert = isInert;
+        } else if (isInert) {
+          els.appLayout.setAttribute('inert', '');
+        } else {
+          els.appLayout.removeAttribute('inert');
+        }
+      }
+
+      function showProcessing(title, detail) {
+        els.processingTitle.textContent = title;
+        els.processingDetail.textContent = detail;
+        els.processingBar.style.width = '0%';
+        els.processingPercent.textContent = '0%';
+        els.processingProgress.setAttribute('aria-valuenow', '0');
+        els.processingOverlay.hidden = false;
+        document.body.classList.add('is-processing');
+        setAppInert(true);
+        els.processingOverlay.setAttribute('tabindex', '-1');
+        try {
+          els.processingOverlay.focus({ preventScroll: true });
+        } catch (error) {
+          // 部分浏览器不支持在这个容器上设置焦点，进度仍通过 aria-live 同步。
+        }
+      }
+
+      function updateProcessing(percent, detail) {
+        const value = clamp(Math.round(percent), 0, 100);
+        els.processingBar.style.width = `${value}%`;
+        els.processingPercent.textContent = `${value}%`;
+        els.processingProgress.setAttribute('aria-valuenow', String(value));
+        if (detail) els.processingDetail.textContent = detail;
+      }
+
+      function hideProcessing() {
+        els.processingOverlay.hidden = true;
+        document.body.classList.remove('is-processing');
+        setAppInert(false);
+      }
+
+      async function exportPngImage() {
         if (state.exporting || !state.avatar || !state.watermark) return;
         if (state.loading.avatar || state.loading.watermark) return;
 
         const side = getExportSide();
         if (!side) return;
+        const frameIndex = state.avatar.frames && state.avatar.frames.length
+          ? state.avatar.currentFrame
+          : 0;
 
         state.exporting = true;
         refreshUI();
@@ -2549,10 +3936,14 @@
           const ctx = canvas.getContext('2d', { alpha: true });
           if (!ctx) throw new Error('Canvas 2D context is unavailable.');
 
-          drawScene(ctx, side);
+          drawScene(ctx, side, frameIndex);
           const blob = await canvasToPngBlob(canvas);
           saveBlob(blob, `avatar-watermark-${side}x${side}.png`);
-          showToast(`已导出 ${side} × ${side} 无损 PNG`);
+          showToast(
+            state.avatar.isGif
+              ? `已导出当前帧 ${side} × ${side} 无损 PNG`
+              : `已导出 ${side} × ${side} 无损 PNG`
+          );
         } catch (error) {
           console.error(error);
           showToast('导出失败：图片可能过大或设备内存不足，请重试', 'error');
@@ -2564,6 +3955,138 @@
           state.exporting = false;
           refreshUI();
         }
+      }
+
+      async function exportGifImage() {
+        if (state.exporting || !state.avatar || !state.watermark) return;
+        if (state.loading.avatar || state.loading.watermark) return;
+        if (!state.avatar.frames || !state.avatar.frames.length) return;
+        if (!gifLibrary) {
+          showToast('GIF 导出组件未加载，请刷新页面后重试', 'error');
+          return;
+        }
+
+        const side = getGifExportSide();
+        if (!side) return;
+        const frames = state.avatar.frames;
+        const totalFrames = frames.length;
+
+        state.exporting = true;
+        stopGifPreview();
+        refreshUI();
+        showProcessing('正在生成 GIF…', `准备处理 ${totalFrames} 帧动画`, 0);
+
+        let canvas = null;
+        try {
+          await new Promise((resolve) => window.setTimeout(resolve, 30));
+
+          canvas = document.createElement('canvas');
+          canvas.width = side;
+          canvas.height = side;
+          const ctx = canvas.getContext('2d', { alpha: true });
+          if (!ctx) throw new Error('Canvas 2D context is unavailable.');
+
+          const encoder = new gifLibrary.Encoder({
+            width: side,
+            height: side,
+            maxColors: 255,
+            dither: 'floyd-steinberg',
+            premultipliedAlpha: false,
+            looped: true,
+            loopCount: 0
+          });
+
+          for (let index = 0; index < totalFrames; index += 1) {
+            drawScene(ctx, side, index);
+            await encoder.encode({
+              data: canvas,
+              delay: frames[index].delay
+            });
+            updateProcessing(
+              ((index + 1) / totalFrames) * 90,
+              `正在合成第 ${index + 1} / ${totalFrames} 帧`
+            );
+            await new Promise((resolve) => window.setTimeout(resolve, 0));
+          }
+
+          updateProcessing(94, '正在量化颜色并编码 GIF…');
+          await new Promise((resolve) => window.setTimeout(resolve, 0));
+          const buffer = await encoder.flush('arrayBuffer');
+          const blob = new Blob([buffer], { type: 'image/gif' });
+          saveBlob(blob, `avatar-watermark-${side}x${side}.gif`);
+          updateProcessing(100, '已生成');
+          showToast(`已导出 ${side} × ${side} GIF 动图（${totalFrames} 帧）`);
+        } catch (error) {
+          console.error(error);
+          showToast('GIF 导出失败：动图可能过大或设备内存不足，请重试', 'error');
+        } finally {
+          if (canvas) {
+            canvas.width = 1;
+            canvas.height = 1;
+          }
+          hideProcessing();
+          state.exporting = false;
+          refreshUI();
+          startGifPreview();
+          try {
+            els.downloadButton.focus({ preventScroll: true });
+          } catch (error) {
+            // 对焦失败不影响导出结果。
+          }
+        }
+      }
+
+      async function exportImage() {
+        if (state.outputFormat === 'gif' && state.avatar && state.avatar.isGif) {
+          await exportGifImage();
+        } else {
+          await exportPngImage();
+        }
+      }
+
+      function handleTextInputChange() {
+        const wasEmpty = !hasTextContent();
+        state.text.title = els.textMain.value;
+        state.text.subtitle = els.textSubtitle.value;
+        state.text.footnote = els.textFootnote.value;
+        const isEmpty = !hasTextContent();
+        if (!isEmpty) clampTextLocalPosition();
+
+        if (!isEmpty) {
+          setActive('text');
+        } else if (state.active === 'text') {
+          setActive('watermark');
+        }
+
+        if (wasEmpty !== isEmpty) {
+          refreshUI();
+        }
+        schedulePreview();
+      }
+
+      function clearTextContent() {
+        els.textMain.value = '';
+        els.textSubtitle.value = '';
+        els.textFootnote.value = '';
+        state.text.title = '';
+        state.text.subtitle = '';
+        state.text.footnote = '';
+        setActive('watermark');
+        refreshUI();
+        schedulePreview();
+        showToast('已清空水印文字');
+      }
+
+      function selectOutputFormat(format) {
+        if (state.exporting) return;
+        if (
+          format === 'gif' &&
+          !(state.avatar && state.avatar.isGif && state.avatar.frames?.length)
+        ) {
+          return;
+        }
+        state.outputFormat = format === 'gif' ? 'gif' : 'png';
+        refreshUI();
       }
 
       function wireFilePicker(card, input, kind) {
@@ -2580,6 +4103,11 @@
       els.emptyUploadButton.addEventListener('click', () => els.avatarFile.click());
       els.resetButton.addEventListener('click', resetComposition);
       els.downloadButton.addEventListener('click', exportImage);
+      [els.formatGifButton, els.formatPngButton].forEach((button) => {
+        button.addEventListener('click', () => {
+          selectOutputFormat(button.dataset.format);
+        });
+      });
 
       els.avatarZoom.addEventListener('focus', () => setActive('avatar'));
       els.wmSize.addEventListener('focus', () => setActive('watermark'));
@@ -2592,13 +4120,62 @@
         setWatermarkSize(Number(els.wmSize.value));
       });
 
+      [els.textMain, els.textSubtitle, els.textFootnote].forEach((input) => {
+        input.addEventListener('input', handleTextInputChange);
+        input.addEventListener('focus', () => {
+          if (hasTextContent()) setActive('text');
+        });
+      });
+
+      els.textSummary.addEventListener('click', (event) => {
+        if (!state.watermark) {
+          event.preventDefault();
+          els.textComposer.open = false;
+          showToast('请先上传水印图片，再添加水印文字');
+        }
+      });
+
+      els.textComposer.addEventListener('toggle', () => {
+        if (els.textComposer.open && hasTextContent()) setActive('text');
+      });
+
+      els.textFont.addEventListener('change', () => {
+        state.text.font = els.textFont.value;
+        if (hasTextContent()) clampTextLocalPosition();
+        if (hasTextContent()) setActive('text');
+        schedulePreview();
+      });
+
+      els.textColor.addEventListener('input', () => {
+        state.text.color = els.textColor.value;
+        els.textColorValue.textContent = els.textColor.value.toUpperCase();
+        if (hasTextContent()) setActive('text');
+        schedulePreview();
+      });
+
+      els.textShadow.addEventListener('change', () => {
+        state.text.shadow = els.textShadow.checked;
+        if (hasTextContent()) setActive('text');
+        schedulePreview();
+      });
+
+      els.textSize.addEventListener('focus', () => {
+        if (hasTextContent()) setActive('text');
+      });
+      els.textSize.addEventListener('input', () => {
+        setActive('text');
+        setTextSize(Number(els.textSize.value));
+      });
+
+      els.clearTextButton.addEventListener('click', clearTextContent);
+
       els.stage.addEventListener('pointerdown', handlePointerDown);
       els.stage.addEventListener('pointermove', handlePointerMove);
       els.stage.addEventListener('pointerup', releasePointer);
       els.stage.addEventListener('pointercancel', releasePointer);
       els.stage.addEventListener('lostpointercapture', releasePointer);
       els.stage.addEventListener('pointerleave', () => {
-        if (pointers.size === 0) els.stage.classList.remove('is-over-watermark');
+        if (pointers.size === 0) els.stage.classList.remove('is-over-layer');
       });
       els.stage.addEventListener('wheel', handleWheel, { passive: false });
       els.stage.addEventListener('keydown', handleStageKeyDown);
@@ -2613,6 +4190,14 @@
       });
       window.addEventListener('blur', clearPointerState);
       window.addEventListener('resize', resizePreview);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          stopGifPreview();
+        } else if (!state.exporting) {
+          startGifPreview();
+          schedulePreview();
+        }
+      });
 
       if ('ResizeObserver' in window) {
         const resizeObserver = new ResizeObserver(resizePreview);
@@ -2620,7 +4205,11 @@
       }
 
       window.addEventListener('beforeunload', () => {
-        if (state.avatar) URL.revokeObjectURL(state.avatar.url);
+        stopGifPreview();
+        if (state.avatar) {
+          releaseAvatarFrames(state.avatar);
+          URL.revokeObjectURL(state.avatar.url);
+        }
         if (state.watermark) URL.revokeObjectURL(state.watermark.url);
       });
 
